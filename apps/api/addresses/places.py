@@ -6,6 +6,7 @@ Les habitations ne sont jamais renvoyees (vie privee).
 """
 from __future__ import annotations
 
+import json
 import math
 import unicodedata
 
@@ -45,6 +46,7 @@ SELECT
     a.category,
     e.business_name,
     e.phone,
+    e.opening_hours,
     ST_Y(a.location::geometry) AS lat,
     ST_X(a.location::geometry) AS lng,
     c.name AS commune,
@@ -79,6 +81,8 @@ def search_places(q: str, lat: float | None = None, lng: float | None = None, li
         return []
     escaped = needle.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
     category = CATEGORY_WORDS.get(needle, "")
+    if category:
+        limit = max(limit, 30)  # parcours par categorie : liste complete
     with connection.cursor() as cursor:
         cursor.execute(SEARCH_SQL, {"like": f"%{escaped}%", "category": category})
         columns = [c[0] for c in cursor.description]
@@ -103,7 +107,14 @@ def search_places(q: str, lat: float | None = None, lng: float | None = None, li
         dist = None
         if lat is not None and lng is not None:
             dist = round(_distance_m(lat, lng, r["lat"], r["lng"]))
+        hours = r.get("opening_hours")
+        if isinstance(hours, str):
+            try:
+                hours = json.loads(hours)
+            except (ValueError, TypeError):
+                hours = None
         results.append({
+            "opening_hours": hours if isinstance(hours, dict) else None,
             "public_number": r["public_number"],
             "name": label,
             "category": r["category"],
@@ -118,4 +129,4 @@ def search_places(q: str, lat: float | None = None, lng: float | None = None, li
     results.sort(key=lambda x: (x["_rank"], x["distance_m"] if x["distance_m"] is not None else 10**9, x["name"]))
     for x in results:
         x.pop("_rank", None)
-    return results[:max(1, min(limit, 15))]
+    return results[:max(1, min(limit, 30))]

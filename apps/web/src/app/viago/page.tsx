@@ -19,6 +19,8 @@ import ViagoDrivingHud from "./viago-driving-hud";
 import ViagoRoutePreview from "./viago-route-preview";
 import ViagoReportSheet from "./viago-report-sheet";
 import { ALERT_META, alertFeatures, alertsAhead, deviceId, timeAgo, type AlertType, type ViagoAlert } from "@/features/viago/viago-alerts";
+import ViagoPlaceSheet from "./viago-place-sheet";
+import ViagoCategorySheet, { formatDistance, type CategoryHit } from "./viago-category-sheet";
 import ViagoDirectionsCard, { type DirectionsRole, type Suggestion } from "./viago-directions-card";
 import { alternativeFeatures, durationDelta, formatMinutes, type RouteCandidate } from "@/features/viago/viago-alternatives";
 import { surfaceSectionLines, surfaceSummaryLabel, upcomingSurfaceNotice, verifiedSurface, type SurfaceInfo } from "@/features/viago/viago-surface";
@@ -127,6 +129,16 @@ const AGN_CATEGORY_LABELS: Record<string, string> = {
   administration: "Administration", ecole: "École", sante: "Santé", pharmacie: "Pharmacie", banque: "Banque",
   tourisme: "Tourisme", other: "Lieu",
 };
+const CATEGORY_CHIPS = [
+  { word: "pharmacie", label: "💊 Pharmacies", title: "Pharmacies" },
+  { word: "hotel", label: "🏨 Hôtels", title: "Hôtels" },
+  { word: "restaurant", label: "🍽️ Restaurants", title: "Restaurants" },
+  { word: "sante", label: "🏥 Santé", title: "Santé" },
+  { word: "banque", label: "🏦 Banques", title: "Banques" },
+  { word: "ecole", label: "🎓 Écoles", title: "Écoles" },
+  { word: "commerce", label: "🛍️ Commerces", title: "Commerces" },
+  { word: "bar", label: "🍹 Bars", title: "Bars" },
+] as const;
 type AgnPlaceHit = { public_number: string; name: string; category: string; commune: string | null; lat: number; lng: number; distance_m: number | null };
 function formatPlaceDistance(m: number): string { return m < 950 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(m < 10000 ? 1 : 0).replace(".", ",")} km`; }
 // Le service Adresse GN reste séparé du laboratoire de routage Viago.
@@ -244,6 +256,8 @@ export default function ViagoPage() {
   // Signalements communautaires.
   const [alerts, setAlerts] = useState<ViagoAlert[]>([]);
   const [reporting, setReporting] = useState(false);
+  const [catSheet, setCatSheet] = useState<{ word: string; title: string } | null>(null);
+  const [placeSheet, setPlaceSheet] = useState<{ place: Place; role: "start" | "end" } | null>(null);
   const [reportBusy, setReportBusy] = useState(false);
   const [selectedAlertId, setSelectedAlertId] = useState<string | null>(null);
   const spokenAlerts = useRef<Set<string>>(new Set());
@@ -607,6 +621,7 @@ export default function ViagoPage() {
     if (data.status !== "ok" || !Array.isArray(data.results)) return [];
     return data.results
       .filter((h) => Number.isFinite(h.lat) && Number.isFinite(h.lng))
+      .slice(0, 8)
       .map((h, i): Place => {
         const name = h.name.replace(/,/g, " ").trim();
         const parts = [AGN_CATEGORY_LABELS[h.category] ?? "Lieu", h.commune, h.distance_m !== null ? formatPlaceDistance(h.distance_m) : null].filter(Boolean);
@@ -1832,6 +1847,34 @@ export default function ViagoPage() {
         <span aria-label="Source GPS native Android" className="sr-only">GPS Android natif</span>
       )}
 
+      {catSheet && !placeSheet && (
+        <ViagoCategorySheet
+          word={catSheet.word}
+          title={catSheet.title}
+          position={livePosition ?? start}
+          onClose={() => setCatSheet(null)}
+          onPick={(h: CategoryHit) => {
+            const name = h.name.replace(/,/g, " ").trim();
+            const parts = [h.commune, h.distance_m !== null ? formatDistance(h.distance_m) : null].filter(Boolean);
+            setPlaceSheet({ place: { place_id: -5000, display_name: name, lat: String(h.lat), lon: String(h.lng), label: name, sub: `${AGN_CATEGORY_LABELS[h.category] ?? "Lieu"}${parts.length ? ` · ${parts.join(" · ")}` : ""}`, agn: h.public_number }, role: "end" });
+          }}
+        />
+      )}
+      {placeSheet && placeSheet.place.agn && (
+        <ViagoPlaceSheet
+          number={placeSheet.place.agn}
+          title={placeSheet.place.label ?? placeSheet.place.display_name.split(",")[0]}
+          sub={placeSheet.place.sub}
+          goLabel={placeSheet.role === "end" ? "Itinéraire" : "Partir d’ici"}
+          onClose={() => setPlaceSheet(null)}
+          onGo={() => {
+            const { place, role } = placeSheet;
+            applyPoint({ lat: Number(place.lat), lng: Number(place.lon) }, role, place.display_name.split(",").slice(0, 2).join(","));
+            setPlaceSheet(null);
+            setCatSheet(null);
+          }}
+        />
+      )}
       {reporting && <ViagoReportSheet busy={reportBusy} onPick={(type) => { void sendReport(type); }} onClose={() => setReporting(false)} />}
 
       {selectedAlert && (
@@ -1875,6 +1918,7 @@ export default function ViagoPage() {
             const idx = Number(id);
             if (typeof dirFocus === "number") { const p = stopPlaces[idx]; if (p) pickStop(dirFocus, p); return; }
             const p = places[idx];
+            if (p && p.agn && (dirFocus === "start" || dirFocus === "end")) { setPlaceSheet({ place: p, role: dirFocus }); setDirFocus(null); return; }
             if (p && (dirFocus === "start" || dirFocus === "end")) {
               applyPoint({ lat: Number(p.lat), lng: Number(p.lon) }, dirFocus, p.display_name.split(",").slice(0, 2).join(","));
               setDirFocus(null);
@@ -1890,6 +1934,15 @@ export default function ViagoPage() {
           onReset={resetAll}
           onDismiss={() => setDirFocus(null)}
         />
+      )}
+
+      {!tracking && !previewShown && dirFocus === null && !placeSheet && !catSheet && stops.length === 0 && (
+        <div className="pointer-events-auto absolute inset-x-0 top-[calc(env(safe-area-inset-top,0px)+7.2rem)] z-[515] mx-auto flex max-w-[520px] gap-2 overflow-x-auto px-3 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Parcourir par catégorie">
+          {CATEGORY_CHIPS.map((c) => (
+            <button key={c.word} type="button" onClick={() => { if (!(livePosition ?? start)) void positionGps(); setCatSheet({ word: c.word, title: c.title }); }}
+              className="shrink-0 whitespace-nowrap rounded-full bg-white px-3.5 py-2 text-[13px] font-semibold text-slate-800 shadow-[0_2px_8px_rgba(10,30,50,0.18)] ring-1 ring-black/5 active:scale-95 active:bg-slate-100">{c.label}</button>
+          ))}
+        </div>
       )}
 
       {!tracking && !previewShown && (
