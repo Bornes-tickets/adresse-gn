@@ -1,3 +1,4 @@
+from django.db import connection, transaction
 from rest_framework import status
 from rest_framework.permissions import (
     IsAuthenticated,
@@ -10,6 +11,20 @@ from .addresses import (
     AddressBackofficeValidationError,
     get_address_detail,
     list_addresses,
+)
+from addresses.establishment_rules import (
+    EstablishmentPlanError,
+    EstablishmentValidationError,
+    ensure_plan_allows,
+    plan_rights,
+    validate_establishment_payload,
+)
+from addresses.establishments import (
+    fetch_address_kind,
+    fetch_establishment,
+    insert_audit,
+    resolve_address_capabilities,
+    save_establishment,
 )
 from .permissions import IsBackofficeUser
 
@@ -217,3 +232,54 @@ class AddressDetailView(APIView):
             payload,
             status=status.HTTP_200_OK,
         )
+
+class AddressEstablishmentView(APIView):
+    """Fiche du lieu (nom commercial, telephone, horaires, description, image) saisie par l'administration."""
+    permission_classes = [IsAddressBackofficeUser]
+
+    def get(self, request, address_id):
+        with connection.cursor() as cursor:
+            kind = fetch_address_kind(cursor, str(address_id))
+            if kind is None:
+                return Response({"detail": "Adresse introuvable."}, status=status.HTTP_404_NOT_FOUND)
+            return Response({
+                "address": kind,
+                "establishment": fetch_establishment(cursor, str(address_id)),
+                **plan_rights(resolve_address_capabilities(cursor, str(address_id))),
+            })
+
+    def put(self, request, address_id):
+        try:
+            fields = validate_establishment_payload(request.data, require_name=False)
+        except EstablishmentValidationError as exc:
+            return Response({"detail": exc.message, "field": exc.field}, status=status.HTTP_400_BAD_REQUEST)
+
+        with transaction.atomic(), connection.cursor() as cursor:
+            kind = fetch_address_kind(cursor, str(address_id), for_update=True)
+            if kind is None:
+                return Response({"detail": "Adresse introuvable."}, status=status.HTTP_404_NOT_FOUND)
+            if kind["category"] == "habitation":
+                return Response(
+                    {"detail": "Une habitation n'a pas de fiche de lieu : changez d'abord sa catégorie."},
+                    status=status.HTTP_409_CONFLICT,
+                )
+            capabilities = resolve_address_capabilities(cursor, str(address_id))
+            try:
+                ensure_plan_allows(fields, capabilities)
+            except EstablishmentPlanError as exc:
+                return Response({"detail": str(exc)}, status=status.HTTP_403_FORBIDDEN)
+            if fetch_establishment(cursor, str(address_id)) is None and "business_name" not in fields:
+                return Response(
+                    {"detail": "Le nom du lieu est obligatoire pour créer la fiche.", "field": "business_name"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            before, after = save_establishment(cursor, str(address_id), fields)
+            insert_audit(
+                cursor,
+                actor_id=request.backoffice_identity["user_id"],
+                action="establishment.admin_save",
+                entity_id=str(address_id),
+                before=before,
+                after=after,
+            )
+        return Response({"address": kind, "establishment": after, **plan_rights(capabilities)})

@@ -3,6 +3,17 @@ import re
 from datetime import timedelta
 from typing import Any
 
+from addresses.establishment_rules import (
+    MEDIA_FIELDS,
+    PROFILE_FIELDS,
+    EstablishmentValidationError,
+)
+from addresses.establishments import (
+    fetch_address_kind,
+    fetch_establishment,
+    insert_audit,
+    save_establishment,
+)
 from addresses.numbering import (
     BEACON_REGEX,
     normalize_address_number,
@@ -15,6 +26,8 @@ from django.db import (
 from django.utils import timezone
 
 from entitlements import (
+    BUSINESS_MEDIA_HOURS,
+    BUSINESS_PROFILE,
     DETAILED_ACCESS_NOTE,
     capabilities_from_order_items,
     effective_address_capabilities,
@@ -2538,3 +2551,68 @@ def revoke_owner_supabase_sessions(
         raise OwnerSessionRevocationError(
             "Impossible de révoquer les sessions Supabase."
         ) from exc
+
+def _owner_establishment_rights(capabilities) -> dict[str, bool]:
+    return {
+        "can_edit_profile": has_capability(capabilities, BUSINESS_PROFILE),
+        "can_edit_media": has_capability(capabilities, BUSINESS_MEDIA_HOURS),
+    }
+
+
+def get_owner_establishment(
+    *,
+    user_id: str,
+    address_id: str,
+) -> dict[str, Any]:
+    """Fiche du lieu d'une adresse possedee + droits de modification de son forfait."""
+    resolved = get_owner_address_capabilities(user_id=user_id, address_id=address_id)
+    with connection.cursor() as cursor:
+        establishment = fetch_establishment(cursor, address_id)
+    return {
+        "establishment": establishment,
+        **_owner_establishment_rights(resolved["effective_capabilities"]),
+    }
+
+
+@transaction.atomic
+def update_owner_establishment(
+    *,
+    user_id: str,
+    address_id: str,
+    fields: dict[str, Any],
+) -> dict[str, Any]:
+    """Modifie la fiche du lieu. Nom, telephone, horaires : droit business_profile.
+    Description et image : droit business_media_hours."""
+    resolved = get_owner_address_capabilities(user_id=user_id, address_id=address_id)
+    rights = _owner_establishment_rights(resolved["effective_capabilities"])
+
+    if set(fields) & PROFILE_FIELDS and not rights["can_edit_profile"]:
+        raise OwnerCapabilityDeniedError(
+            "Modifier le nom, le téléphone et les horaires nécessite un forfait professionnel."
+        )
+    if set(fields) & MEDIA_FIELDS and not rights["can_edit_media"]:
+        raise OwnerCapabilityDeniedError(
+            "Modifier la description et l'image nécessite le forfait Pro Plus."
+        )
+
+    with connection.cursor() as cursor:
+        kind = fetch_address_kind(cursor, address_id, for_update=True)
+        if kind is None:
+            raise OwnerAddressAccessError("Cette adresse ne vous appartient pas.")
+        if kind["category"] == "habitation":
+            raise OwnerAddressStateError("Une habitation n'a pas de fiche de lieu.")
+        if fetch_establishment(cursor, address_id) is None and "business_name" not in fields:
+            raise EstablishmentValidationError(
+                "business_name", "Le nom du lieu est obligatoire pour créer la fiche."
+            )
+        before, after = save_establishment(cursor, address_id, fields)
+        insert_audit(
+            cursor,
+            actor_id=user_id,
+            action="establishment.owner_save",
+            entity_id=address_id,
+            before=before,
+            after=after,
+        )
+
+    return {"establishment": after, **rights}

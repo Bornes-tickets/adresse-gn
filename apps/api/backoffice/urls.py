@@ -12,6 +12,7 @@ from .global_views import (
 )
 from .address_views import (
     AddressDetailView,
+    AddressEstablishmentView,
     AddressListView,
 )
 from .beacon_views import (
@@ -73,6 +74,11 @@ urlpatterns = [
         "addresses/<uuid:address_id>/",
         AddressDetailView.as_view(),
         name="backoffice-address-detail",
+    ),
+    path(
+        "addresses/<uuid:address_id>/establishment/",
+        AddressEstablishmentView.as_view(),
+        name="backoffice-address-establishment",
     ),
     path(
         "beacons/",

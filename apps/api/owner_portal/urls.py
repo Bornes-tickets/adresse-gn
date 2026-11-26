@@ -4,6 +4,7 @@ from .views import (
     OwnerBeaconDetailView,
     OwnerBeaconListView,
     OwnerDashboardView,
+    OwnerEstablishmentView,
     OwnerBeaconSuspendView,
     OwnerFavoriteDetailView,
     OwnerFavoriteListCreateView,
@@ -107,6 +108,12 @@ urlpatterns = [
         "beacons/<uuid:address_id>/suspend/",
         OwnerBeaconSuspendView.as_view(),
         name="owner-beacon-suspend",
+    ),
+
+    path(
+        "addresses/<uuid:address_id>/establishment/",
+        OwnerEstablishmentView.as_view(),
+        name="owner-address-establishment",
     ),
 
     path(

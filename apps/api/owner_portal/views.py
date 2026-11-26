@@ -11,6 +11,11 @@ from rest_framework.permissions import (
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from addresses.establishment_rules import (
+    EstablishmentValidationError,
+    validate_establishment_payload,
+)
+
 from .serializers import (
     OwnerAccountDeactivateSerializer,
     OwnerBeaconUpdateSerializer,
@@ -36,6 +41,7 @@ from .services import (
     deactivate_owner_account,
     delete_owner_favorite,
     get_owner_dashboard,
+    get_owner_establishment,
     get_owner_profile,
     list_owner_beacons,
     list_owner_claims,
@@ -45,6 +51,7 @@ from .services import (
     revoke_owner_supabase_sessions,
     suspend_owner_beacon,
     update_owner_beacon,
+    update_owner_establishment,
     update_owner_favorite,
     update_owner_profile,
 )
@@ -1023,3 +1030,32 @@ class OwnerAccountDeactivateView(APIView):
             },
             status=status.HTTP_200_OK,
         )
+
+class OwnerEstablishmentView(APIView):
+    """Fiche du lieu de l'adresse du proprietaire, selon les droits de son forfait."""
+    permission_classes = [IsAuthenticated]
+
+    @staticmethod
+    def _error(exc):
+        if isinstance(exc, (OwnerAddressAccessError, OwnerCapabilityDeniedError)):
+            return Response({"detail": str(exc)}, status=status.HTTP_403_FORBIDDEN)
+        if isinstance(exc, OwnerAddressStateError):
+            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
+        if isinstance(exc, EstablishmentValidationError):
+            return Response({"detail": exc.message, "field": exc.field}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({"detail": "La fiche n'a pas pu être traitée."}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+    def get(self, request, address_id):
+        try:
+            return Response(get_owner_establishment(user_id=getattr(request.user, "id", None), address_id=str(address_id)))
+        except Exception as exc:
+            return self._error(exc)
+
+    def patch(self, request, address_id):
+        try:
+            fields = validate_establishment_payload(request.data, require_name=False)
+            return Response(update_owner_establishment(
+                user_id=getattr(request.user, "id", None), address_id=str(address_id), fields=fields,
+            ))
+        except Exception as exc:
+            return self._error(exc)
