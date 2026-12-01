@@ -356,9 +356,11 @@ def get_owner_address_capabilities(
     *,
     user_id: str,
     address_id: str,
+    allow_team: bool = False,
 ) -> dict[str, Any]:
     """
     Resolve effective capabilities for one owned address.
+    `allow_team` : un membre d'equipe actif du proprietaire est aussi accepte (gestion de la fiche seulement).
 
     Authority order:
       1. address ownership,
@@ -393,11 +395,24 @@ def get_owner_address_capabilities(
                 ON TRUE
             WHERE
                 a.id = %s
-                AND a.owner_id = %s
+                AND (
+                    a.owner_id = %s
+                    OR (
+                        %s
+                        AND EXISTS (
+                            SELECT 1 FROM public.owner_team_members t
+                            WHERE t.owner_id = a.owner_id
+                              AND t.member_id = %s
+                              AND t.status = 'active'
+                        )
+                    )
+                )
             LIMIT 1
             """,
             [
                 address_id,
+                user_id,
+                allow_team,
                 user_id,
             ],
         )
@@ -2565,7 +2580,7 @@ def get_owner_establishment(
     address_id: str,
 ) -> dict[str, Any]:
     """Fiche du lieu d'une adresse possedee + droits de modification de son forfait."""
-    resolved = get_owner_address_capabilities(user_id=user_id, address_id=address_id)
+    resolved = get_owner_address_capabilities(user_id=user_id, address_id=address_id, allow_team=True)
     with connection.cursor() as cursor:
         establishment = fetch_establishment(cursor, address_id)
     return {
@@ -2583,7 +2598,7 @@ def update_owner_establishment(
 ) -> dict[str, Any]:
     """Modifie la fiche du lieu. Nom, telephone, horaires : droit business_profile.
     Description et image : droit business_media_hours."""
-    resolved = get_owner_address_capabilities(user_id=user_id, address_id=address_id)
+    resolved = get_owner_address_capabilities(user_id=user_id, address_id=address_id, allow_team=True)
     rights = _owner_establishment_rights(resolved["effective_capabilities"])
 
     if set(fields) & PROFILE_FIELDS and not rights["can_edit_profile"]:

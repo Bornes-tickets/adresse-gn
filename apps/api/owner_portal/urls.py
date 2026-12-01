@@ -1,5 +1,15 @@
 from django.urls import path
 
+from .fiche_views import (
+    OwnerFicheView,
+    OwnerOfferDetailView,
+    OwnerOffersView,
+    OwnerPhotoDetailView,
+    OwnerPhotosView,
+    OwnerReviewReplyView,
+    OwnerStatisticsView,
+)
+from .team_views import OwnerTeamMemberView, OwnerTeamView
 from .views import (
     OwnerBeaconDetailView,
     OwnerBeaconListView,
@@ -60,6 +70,10 @@ urlpatterns = [
         name="owner-favorite-detail",
     ),
 
+    path("team/", OwnerTeamView.as_view(), name="owner-team"),
+    path("team/<uuid:member_id>/", OwnerTeamMemberView.as_view(), name="owner-team-member"),
+    path("statistics/", OwnerStatisticsView.as_view(), name="owner-statistics"),
+
     path(
         "dashboard/",
         OwnerDashboardView.as_view(),
@@ -115,6 +129,13 @@ urlpatterns = [
         OwnerEstablishmentView.as_view(),
         name="owner-address-establishment",
     ),
+
+    path("addresses/<uuid:address_id>/fiche/", OwnerFicheView.as_view(), name="owner-fiche"),
+    path("addresses/<uuid:address_id>/fiche/offers/", OwnerOffersView.as_view(), name="owner-fiche-offers"),
+    path("addresses/<uuid:address_id>/fiche/offers/<uuid:offer_id>/", OwnerOfferDetailView.as_view(), name="owner-fiche-offer"),
+    path("addresses/<uuid:address_id>/fiche/reviews/<uuid:review_id>/reply/", OwnerReviewReplyView.as_view(), name="owner-fiche-review-reply"),
+    path("addresses/<uuid:address_id>/fiche/photos/", OwnerPhotosView.as_view(), name="owner-fiche-photos"),
+    path("addresses/<uuid:address_id>/fiche/photos/<uuid:photo_id>/", OwnerPhotoDetailView.as_view(), name="owner-fiche-photo"),
 
     path(
         "beacons/<uuid:address_id>/moving-report/",
