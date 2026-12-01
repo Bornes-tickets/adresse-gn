@@ -15,6 +15,14 @@ from .address_views import (
     AddressEstablishmentView,
     AddressListView,
 )
+from .fiche_views import (
+    AddressFicheView,
+    AddressOfferDetailView,
+    AddressOffersView,
+    AddressPhotoDetailView,
+    AddressPhotosView,
+    ReviewModerationView,
+)
 from .beacon_views import (
     BeaconDetailView,
     BeaconListView,
@@ -80,6 +88,14 @@ urlpatterns = [
         AddressEstablishmentView.as_view(),
         name="backoffice-address-establishment",
     ),
+    path("addresses/<uuid:address_id>/fiche/", AddressFicheView.as_view(), name="backoffice-address-fiche"),
+    path("addresses/<uuid:address_id>/offers/", AddressOffersView.as_view(), name="backoffice-address-offers"),
+    path("addresses/<uuid:address_id>/offers/<uuid:offer_id>/", AddressOfferDetailView.as_view(),
+         name="backoffice-address-offer"),
+    path("addresses/<uuid:address_id>/photos/", AddressPhotosView.as_view(), name="backoffice-address-photos"),
+    path("addresses/<uuid:address_id>/photos/<uuid:photo_id>/", AddressPhotoDetailView.as_view(),
+         name="backoffice-address-photo"),
+    path("reviews/<uuid:review_id>/", ReviewModerationView.as_view(), name="backoffice-review"),
     path(
         "beacons/",
         BeaconListView.as_view(),

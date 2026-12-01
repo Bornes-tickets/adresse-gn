@@ -92,6 +92,7 @@ class IsInstallationBackofficeUser(
         "Accès refusé : opération réservée "
         "aux administrateurs Adresse GN."
     )
+    allowed_roles = INSTALLATION_OPERATION_ROLES
 
     def has_permission(
         self,
@@ -130,9 +131,7 @@ class IsInstallationBackofficeUser(
 
         role = row[1]
 
-        if role not in (
-            INSTALLATION_OPERATION_ROLES
-        ):
+        if role not in self.allowed_roles:
             return False
 
         request.backoffice_identity = {
@@ -142,6 +141,16 @@ class IsInstallationBackofficeUser(
         }
 
         return True
+
+class IsPhysicalAddressPublisher(IsInstallationBackofficeUser):
+    """Publication uniquement : Superviseur, admin et super_admin.
+
+    Les autres opérations physiques gardent les rôles administrateur.
+    """
+
+    message = "Accès refusé : publication réservée à la supervision."
+    allowed_roles = INSTALLATION_OPERATION_ROLES | {"supervisor"}
+
 
 
 BACKOFFICE_ROLES = {

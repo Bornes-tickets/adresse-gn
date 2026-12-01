@@ -3,6 +3,9 @@ from django.urls import path
 from .views import (
     AddressClaimView,
     AddressDetailView,
+    AddressFicheView,
+    AddressReviewView,
+    ReviewReportView,
     AddressFavoriteView,
     AddressReportView,
     AddressSearchView,
@@ -12,6 +15,9 @@ from .views import (
 
 
 urlpatterns = [
+    path("reviews/<uuid:review_id>/report/", ReviewReportView.as_view(), name="review-report"),
+    path("<str:number>/fiche/", AddressFicheView.as_view(), name="address-fiche"),
+    path("<str:number>/review/", AddressReviewView.as_view(), name="address-review"),
     path(
         "places/",
         PlaceSearchView.as_view(),

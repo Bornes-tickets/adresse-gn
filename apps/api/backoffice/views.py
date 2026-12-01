@@ -43,6 +43,7 @@ from .permissions import (
     IsBackofficeUser,
     IsClaimBackofficeUser,
     IsInstallationBackofficeUser,
+    IsPhysicalAddressPublisher,
 )
 from .serializers import (
     AccountReactivateSerializer,
@@ -624,7 +625,7 @@ class PhysicalInstallationScheduleView(APIView):
 class PhysicalAddressPublishView(APIView):
     permission_classes = [
         IsAuthenticated,
-        IsInstallationBackofficeUser,
+        IsPhysicalAddressPublisher,
     ]
 
     @extend_schema(

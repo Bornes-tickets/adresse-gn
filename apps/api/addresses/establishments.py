@@ -8,7 +8,11 @@ from entitlements import effective_address_capabilities
 
 from .establishment_rules import ALL_FIELDS
 
-_COLUMNS = "id::text, business_name, phone, opening_hours, description, cover_url"
+_COLUMNS = (
+    "id::text, business_name, phone, opening_hours, description, cover_url, "
+    "whatsapp, email, website, languages, payment_methods, amenities, price_range, rating_avg, rating_count, "
+    "check_in, check_out"
+)
 
 
 def _row_to_dict(row) -> dict[str, Any]:
@@ -22,6 +26,12 @@ def _row_to_dict(row) -> dict[str, Any]:
         "id": row[0], "business_name": row[1], "phone": row[2],
         "opening_hours": hours if isinstance(hours, dict) else None,
         "description": row[4], "cover_url": row[5],
+        "whatsapp": row[6], "email": row[7], "website": row[8],
+        "languages": list(row[9] or []), "payment_methods": list(row[10] or []),
+        "amenities": list(row[11] or []), "price_range": row[12],
+        "rating_avg": float(row[13]) if row[13] is not None else None,
+        "rating_count": int(row[14] or 0),
+        "check_in": row[15], "check_out": row[16],
     }
 
 
@@ -69,10 +79,10 @@ def save_establishment(cursor, address_id: str, fields: dict[str, Any]) -> tuple
     return before, after
 
 
-def insert_audit(cursor, *, actor_id: str, action: str, entity_id: str, before: Any, after: Any) -> None:
+def insert_audit(cursor, *, actor_id: str, action: str, entity_id: str, before: Any, after: Any, entity: str = 'establishment') -> None:
     cursor.execute(
-        "INSERT INTO public.audit_logs (actor_id, action, entity, entity_id, before, after) VALUES (%s, %s, 'establishment', %s, %s::jsonb, %s::jsonb)",
-        [actor_id, action, entity_id,
+        "INSERT INTO public.audit_logs (actor_id, action, entity, entity_id, before, after) VALUES (%s, %s, %s, %s, %s::jsonb, %s::jsonb)",
+        [actor_id, action, entity, entity_id,
          json.dumps(before) if before is not None else None,
          json.dumps(after) if after is not None else None],
     )

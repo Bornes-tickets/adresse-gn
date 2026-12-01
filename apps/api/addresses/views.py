@@ -672,3 +672,78 @@ class PlaceSearchView(APIView):
             return Response({"status": "error", "results": [], "message": "Une erreur interne est survenue."},
                             status=status.HTTP_500_INTERNAL_SERVER_ERROR)
         return Response({"status": "ok", "results": results})
+
+
+
+# ---------------------------------------------------------------------------
+# Fiche enrichie d'un lieu : tarifs, photos, avis
+# ---------------------------------------------------------------------------
+from django.db import connection as _fiche_connection, transaction as _fiche_transaction  # noqa: E402
+from rest_framework.permissions import AllowAny as _AllowAny  # noqa: E402
+
+from . import fiche as _fiche  # noqa: E402
+from .establishment_rules import EstablishmentValidationError as _FicheError  # noqa: E402
+from .fiche_rules import validate_review as _validate_review  # noqa: E402
+
+
+def _viewer_id(request):
+    uid = getattr(request.user, "id", None)
+    return str(uid) if uid else None
+
+
+class AddressFicheView(APIView):
+    permission_classes = [_AllowAny]
+
+    def get(self, request, number):
+        from .services import normalize_address_number
+        with _fiche_connection.cursor() as cursor:
+            resolved = _fiche.resolve_public_address(cursor, normalize_address_number(number))
+            if resolved is None:
+                return Response({"detail": "Fiche introuvable."}, status=status.HTTP_404_NOT_FOUND)
+            return Response(_fiche.public_fiche(cursor, resolved, _viewer_id(request)))
+
+
+class AddressReviewView(APIView):
+    """Noter un lieu : une note par personne (modifiable), publiee immediatement."""
+    permission_classes = [IsAuthenticated]
+
+    def _target(self, cursor, number):
+        from .services import normalize_address_number
+        return _fiche.resolve_public_address(cursor, normalize_address_number(number))
+
+    def put(self, request, number):
+        try:
+            data = _validate_review(request.data)
+        except _FicheError as exc:
+            return Response({"detail": exc.message, "field": exc.field}, status=status.HTTP_400_BAD_REQUEST)
+        with _fiche_transaction.atomic(), _fiche_connection.cursor() as cursor:
+            resolved = self._target(cursor, number)
+            if resolved is None:
+                return Response({"detail": "Fiche introuvable."}, status=status.HTTP_404_NOT_FOUND)
+            viewer = _viewer_id(request)
+            if _fiche.is_address_owner(cursor, resolved["address_id"], viewer):
+                return Response({"detail": "Vous ne pouvez pas noter votre propre lieu."}, status=status.HTTP_403_FORBIDDEN)
+            if _fiche.reviews_written_today(cursor, viewer) >= _fiche.REVIEWS_PER_DAY:
+                return Response({"detail": "Trop d'avis aujourd'hui. Réessayez demain."}, status=status.HTTP_429_TOO_MANY_REQUESTS)
+            review = _fiche.upsert_review(cursor, resolved["establishment_id"], viewer,
+                                          data["rating"], data["comment"])
+            return Response({"my_review": review, "rating": _fiche.rating_summary(cursor, resolved["establishment_id"])})
+
+    def delete(self, request, number):
+        with _fiche_transaction.atomic(), _fiche_connection.cursor() as cursor:
+            resolved = self._target(cursor, number)
+            if resolved is None or not _fiche.delete_my_review(cursor, resolved["establishment_id"], _viewer_id(request)):
+                return Response({"detail": "Avis introuvable."}, status=status.HTTP_404_NOT_FOUND)
+            return Response({"rating": _fiche.rating_summary(cursor, resolved["establishment_id"])})
+
+
+class ReviewReportView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, review_id):
+        reason = request.data.get("reason") if hasattr(request.data, "get") else None
+        with _fiche_transaction.atomic(), _fiche_connection.cursor() as cursor:
+            if not _fiche.report_review(cursor, str(review_id), _viewer_id(request),
+                                        reason if isinstance(reason, str) else None):
+                return Response({"detail": "Avis introuvable."}, status=status.HTTP_404_NOT_FOUND)
+        return Response({"ok": True})

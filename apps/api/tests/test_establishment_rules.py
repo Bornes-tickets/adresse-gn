@@ -106,3 +106,20 @@ class PlanRights(unittest.TestCase):
         self.assertEqual(plan_rights(plus), {"can_edit_profile": True, "can_edit_media": True})
         self.assertEqual(plan_rights(basic), {"can_edit_profile": True, "can_edit_media": False})
         self.assertEqual(plan_rights([]), {"can_edit_profile": False, "can_edit_media": False})
+
+class PlanLimits(unittest.TestCase):
+    def test_limits_and_content(self):
+        from addresses.establishment_rules import EstablishmentPlanError, ensure_content_allowed, fiche_limits
+        basic = ["business_profile"]
+        plus = ["business_profile", "business_media_hours"]
+        self.assertEqual(fiche_limits(basic), {"max_offers": 10, "max_photos": 10})
+        self.assertEqual(fiche_limits(plus), {"max_offers": None, "max_photos": None})
+        ensure_content_allowed(basic, kind="offer", current_count=9)
+        with self.assertRaises(EstablishmentPlanError):
+            ensure_content_allowed(basic, kind="offer", current_count=10)
+        with self.assertRaises(EstablishmentPlanError):
+            ensure_content_allowed(basic, kind="photo", current_count=10)
+        ensure_content_allowed(plus, kind="photo", current_count=29)
+        with self.assertRaises(EstablishmentPlanError):
+            ensure_content_allowed(["address_number"], kind="offer", current_count=0)
+

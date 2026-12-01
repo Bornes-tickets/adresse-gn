@@ -12,8 +12,10 @@ from typing import Any
 from entitlements import BUSINESS_MEDIA_HOURS, BUSINESS_PROFILE, has_capability
 
 DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
-PROFILE_FIELDS = frozenset({"business_name", "phone", "opening_hours"})
-MEDIA_FIELDS = frozenset({"description", "cover_url"})
+EXTRA_PROFILE_FIELDS = frozenset({"whatsapp", "email", "website", "languages", "payment_methods", "price_range", "check_in", "check_out"})
+EXTRA_MEDIA_FIELDS = frozenset({"amenities"})
+PROFILE_FIELDS = frozenset({"business_name", "phone", "opening_hours"}) | EXTRA_PROFILE_FIELDS
+MEDIA_FIELDS = frozenset({"description", "cover_url"}) | EXTRA_MEDIA_FIELDS
 ALL_FIELDS = PROFILE_FIELDS | MEDIA_FIELDS
 
 _RANGE = re.compile(r"^(\d{1,2})\s*[:h]\s*(\d{2})?\s*-\s*(\d{1,2})\s*[:h]\s*(\d{2})?$")
@@ -136,6 +138,10 @@ def validate_establishment_payload(data: Any, *, require_name: bool) -> dict[str
         if url and (not url.startswith("https://") or len(url) > 500 or re.search(r"\s", url)):
             raise EstablishmentValidationError("cover_url", "L'image doit être une adresse https valide.")
         cleaned["cover_url"] = url or None
+    extras_in = {k: v for k, v in data.items() if k in EXTRA_PROFILE_FIELDS | EXTRA_MEDIA_FIELDS}
+    if extras_in:
+        from .fiche_rules import validate_extras
+        cleaned.update(validate_extras(extras_in))
     if not cleaned:
         raise EstablishmentValidationError("payload", "Aucun champ à modifier.")
     return cleaned
@@ -151,6 +157,33 @@ def plan_rights(capabilities: Any) -> dict[str, bool]:
     }
 
 
+BASIC_MAX_OFFERS = 10
+BASIC_MAX_PHOTOS = 10
+
+
+def fiche_limits(capabilities: Any) -> dict[str, int | None]:
+    """Plafonds de contenu : Pro Basic limite (10), Pro Plus sans plafond propre."""
+    if has_capability(capabilities, BUSINESS_MEDIA_HOURS):
+        return {"max_offers": None, "max_photos": None}
+    return {"max_offers": BASIC_MAX_OFFERS, "max_photos": BASIC_MAX_PHOTOS}
+
+
+def ensure_content_allowed(capabilities: Any, *, kind: str | None = None, current_count: int = 0) -> None:
+    """Offres et photos : fiche etablissement requise (Pro Basic ou Pro Plus).
+    Pro Basic est limite a 10 offres et 10 photos ; Pro Plus n'a pas ce plafond."""
+    if not plan_rights(capabilities)["can_edit_profile"]:
+        raise EstablishmentPlanError(
+            "Le forfait de cette adresse ne comprend pas de fiche établissement (Pro Basic ou Pro Plus)."
+        )
+    if kind is None:
+        return
+    limits = fiche_limits(capabilities)
+    cap = limits["max_offers"] if kind == "offer" else limits["max_photos"]
+    if cap is not None and current_count >= cap:
+        label = "types/tarifs" if kind == "offer" else "photos"
+        raise EstablishmentPlanError(f"Le forfait Pro Basic est limité à {cap} {label}. Passez au forfait Pro Plus pour en ajouter davantage.")
+
+
 def ensure_plan_allows(fields: Any, capabilities: Any) -> None:
     """Nom, telephone, horaires : fiche etablissement (Pro Basic ou Pro Plus).
     Description et image : fiche enrichie (Pro Plus)."""
@@ -161,5 +194,5 @@ def ensure_plan_allows(fields: Any, capabilities: Any) -> None:
         )
     if set(fields) & MEDIA_FIELDS and not rights["can_edit_media"]:
         raise EstablishmentPlanError(
-            "La description et l'image nécessitent le forfait Pro Plus."
+            "La description, l'image, les équipements, les photos et les tarifs nécessitent le forfait Pro Plus."
         )
