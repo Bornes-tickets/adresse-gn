@@ -67,6 +67,7 @@ from .generic_supervisor_workflow import (
     reassign_generic_installation_task,
     schedule_generic_installation_task,
 )
+from payments.services import SalesPaymentFulfillmentError
 from .physical_installation_workflow import (
     PhysicalWorkflowNotFoundError,
     PhysicalWorkflowStateError,
@@ -155,6 +156,66 @@ def _physical_action(
     except PhysicalWorkflowStateError as exc:
         raise ActionError(str(exc), status="conflict", http_status=409) from exc
     raise ActionError("Action physique invalide.")
+
+
+def _grant_installation_action(
+    actor: dict[str, Any],
+    data: dict[str, Any],
+) -> dict[str, Any]:
+    from .admin_grant_installation import (
+        AdminGrantError,
+        grant_installation_without_order,
+    )
+
+    owner_id = optional_text(data, "owner_id")
+    if not owner_id:
+        created = external_create_user(
+            actor,
+            {
+                "email": required_text(data, "new_owner_email", "L'email du nouveau propriétaire"),
+                "full_name": required_text(data, "new_owner_name", "Le nom du nouveau propriétaire"),
+                "phone": optional_text(data, "new_owner_phone"),
+                "role": "user",
+                "temporary_password": data.get("new_owner_password"),
+            },
+        )
+        owner_id = str(created["user_id"])
+
+    raw_lat = optional_text(data, "latitude")
+    raw_lng = optional_text(data, "longitude")
+    if bool(raw_lat) != bool(raw_lng):
+        raise ActionError("Renseignez la latitude et la longitude, ou aucune des deux.")
+
+    scheduled = None
+    raw_when = optional_text(data, "scheduled_at")
+    if raw_when:
+        scheduled = parse_datetime(raw_when)
+        if scheduled is None:
+            raise ActionError("Date/heure de planification invalide.")
+        if timezone.is_naive(scheduled):
+            scheduled = timezone.make_aware(scheduled, timezone.get_current_timezone())
+
+    try:
+        return grant_installation_without_order(
+            actor_id=actor["user_id"],
+            owner_id=owner_id,
+            plan_code=required_text(data, "plan_code", "Le forfait"),
+            place_name=required_text(data, "place_name", "Le nom du lieu"),
+            place_type=optional_text(data, "place_type") or "other",
+            commune_id=required_text(data, "commune_id", "La commune"),
+            latitude=float(raw_lat) if raw_lat else None,
+            longitude=float(raw_lng) if raw_lng else None,
+            access_point_note=optional_text(data, "access_point_note"),
+            agent_id=optional_text(data, "agent_id"),
+            stock_beacon_id=optional_text(data, "beacon_id"),
+            scheduled_at=scheduled,
+        )
+    except ValueError as exc:
+        raise ActionError("Coordonnées invalides.") from exc
+    except AdminGrantError as exc:
+        raise ActionError(str(exc), status="conflict", http_status=409) from exc
+    except SalesPaymentFulfillmentError as exc:
+        raise ActionError(str(exc), status="conflict", http_status=409) from exc
 
 
 @transaction.atomic
@@ -349,6 +410,8 @@ def execute_action(
                 ) from exc
 
     if resource == "supervisor_installations":
+        if action == "grant_installation":
+            return _grant_installation_action(actor, data)
         if action in {"assign", "reassign", "schedule"}:
             return _supervisor_dispatch_action(
                 actor,

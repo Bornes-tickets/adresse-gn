@@ -80,6 +80,11 @@ RESOURCE_ROLES = {
         "admin",
         "super_admin",
     },
+    "supervisor_publications": {
+        "supervisor",
+        "admin",
+        "super_admin",
+    },
     "supervisor_planning": {
         "supervisor",
         "admin",
@@ -112,6 +117,7 @@ RESOURCE_ROLES = {
     },
     "ops_procurement": {
         "ops",
+        "supervisor",
         "admin",
         "super_admin",
     },
@@ -704,6 +710,13 @@ RESOURCE_CONFIGS = {
                     OR legacy_pi.id IS NULL
                     OR legacy_pi.status IN ('pending', 'assigned', 'planned')
                 )
+                -- Affectation faite par le circuit historique (ex. attribution
+                -- admin) : la demande generique n'a pas de balise, on affiche
+                -- alors la ligne historique ci-dessous.
+                AND NOT (
+                    it.beacon_id IS NULL
+                    AND legacy_pi.status IN ('assigned', 'planned')
+                )
 
             UNION ALL
 
@@ -742,7 +755,20 @@ RESOURCE_CONFIGS = {
                 ON p.id = pi.assigned_agent_id
             WHERE
                 pi.status IN ('pending', 'assigned', 'planned')
-                AND NOT EXISTS (
+                AND (
+                    pi.status IN ('assigned', 'planned')
+                    AND NOT EXISTS (
+                        SELECT 1
+                        FROM public.installation_requests irb
+                        JOIN public.installation_tasks itb
+                          ON itb.request_id = irb.id
+                        WHERE
+                            irb.source_type = 'customer_order'
+                            AND irb.order_id = pi.order_id
+                            AND itb.status <> 'cancelled'
+                            AND itb.beacon_id IS NOT NULL
+                    )
+                    OR NOT EXISTS (
                     SELECT 1
                     FROM public.installation_requests irx
                     JOIN public.installation_tasks itx
@@ -751,6 +777,7 @@ RESOURCE_CONFIGS = {
                         irx.source_type = 'customer_order'
                         AND irx.order_id = pi.order_id
                         AND itx.status <> 'cancelled'
+                    )
                 )
 
             UNION ALL
@@ -794,6 +821,37 @@ RESOURCE_CONFIGS = {
                 ON os.id = i.order_site_id
             LEFT JOIN public.orders o
                 ON o.id = os.order_id
+        """,
+    },
+    "supervisor_publications": {
+        "order_by": "completed_at DESC NULLS LAST, id ASC",
+        "sql": """
+            SELECT
+                pi.id::text AS id,
+                pi.status,
+                o.order_ref,
+                b.public_number,
+                b.numbering_version,
+                b.status AS beacon_status,
+                a.status AS address_status,
+                a.verification_level,
+                a.visibility,
+                pi.completed_at,
+                pi.created_at
+            FROM public.pending_installations pi
+            JOIN public.beacons b
+                ON b.id = pi.beacon_id
+            JOIN public.addresses a
+                ON a.beacon_id = pi.beacon_id
+            LEFT JOIN public.orders o
+                ON o.id = pi.order_id
+            WHERE
+                pi.status = 'done'
+                AND b.status = 'active'
+                AND a.status = 'active'
+                AND a.verification_level = 'verified'
+                AND a.visibility IN ('private', 'public')
+                AND b.numbering_version = 'v1'
         """,
     },
     "supervisor_planning": {

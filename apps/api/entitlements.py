@@ -21,6 +21,9 @@ BUSINESS_MEDIA_HOURS = "business_media_hours"
 ADVANCED_STATISTICS = "advanced_statistics"
 MULTI_SITE_MANAGEMENT = "multi_site_management"
 API_ACCESS = "api_access"
+REVIEW_REPLY = "review_reply"
+VERIFIED_BADGE = "verified_badge"
+TEAM_ACCOUNTS = "team_accounts"
 
 
 ALL_CAPABILITIES = frozenset(
@@ -41,6 +44,9 @@ ALL_CAPABILITIES = frozenset(
         ADVANCED_STATISTICS,
         MULTI_SITE_MANAGEMENT,
         API_ACCESS,
+        REVIEW_REPLY,
+        VERIFIED_BADGE,
+        TEAM_ACCOUNTS,
     }
 )
 
@@ -73,6 +79,53 @@ PLAN_DEFAULT_CAPABILITIES = {
     # Professional rights are contractual and must never be
     # auto-granted from the commercial plan code alone.
     "pro": (),
+}
+
+
+_PHYSICAL_BASELINE = (
+    *_DIGITAL_BASELINE,
+    PHYSICAL_PLATE,
+    INSTALLATION_TRACKING,
+)
+
+_PRO_PLUS = (
+    *_PHYSICAL_BASELINE,
+    ENHANCED_PLATE,
+    PRIORITY_INSTALLATION_72H,
+    DETAILED_ACCESS_NOTE,
+    REPLACEMENT_ASSISTANCE_12M,
+    BUSINESS_PROFILE,
+    BUSINESS_MEDIA_HOURS,
+    ADVANCED_STATISTICS,
+    REVIEW_REPLY,
+    VERIFIED_BADGE,
+    TEAM_ACCOUNTS,
+)
+
+# Forfaits attribuables par un administrateur sans commande client.
+# code -> (libelle, categorie de balise, capacites)
+ADMIN_GRANT_PLANS = {
+    "residentiel_standard": (
+        "Résidentiel Standard",
+        "residential",
+        _PHYSICAL_BASELINE,
+    ),
+    "residentiel_premium": (
+        "Résidentiel Premium",
+        "residential_plus",
+        PLAN_DEFAULT_CAPABILITIES["residentiel_premium"],
+    ),
+    "pro_basic": (
+        "Pro Basic",
+        "residential",
+        (*_PHYSICAL_BASELINE, BUSINESS_PROFILE),
+    ),
+    "pro_plus": ("Pro Plus", "residential_plus", _PRO_PLUS),
+    "multi_sites": (
+        "Multi-sites",
+        "residential_plus",
+        (*_PRO_PLUS, MULTI_SITE_MANAGEMENT, API_ACCESS),
+    ),
 }
 
 

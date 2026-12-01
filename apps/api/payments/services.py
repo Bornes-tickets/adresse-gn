@@ -1422,6 +1422,11 @@ def _fulfill_physical_installation(
     beacon_category = beacon_category_by_plan.get(
         str(plan_code or "").strip()
     )
+    if beacon_category is None:
+        from entitlements import ADMIN_GRANT_PLANS
+
+        _granted = ADMIN_GRANT_PLANS.get(str(plan_code or "").strip())
+        beacon_category = _granted[1] if _granted else None
 
     if beacon_category is None:
         raise SalesPaymentFulfillmentError(

@@ -380,6 +380,37 @@ ACTION_DEFINITIONS: dict[str, list[dict[str, Any]]] = {
     ],
     "supervisor_installations": [
         action(
+            "grant_installation", "Attribuer sans commande client", "global", ADMIN,
+            [
+                field("owner_id", "Propriétaire (compte existant)", "select", source="owner_accounts",
+                      help_text="Laissez vide pour créer un nouveau compte propriétaire ci-dessous."),
+                field("new_owner_name", "Nouveau propriétaire — nom complet"),
+                field("new_owner_email", "Nouveau propriétaire — email"),
+                field("new_owner_phone", "Nouveau propriétaire — téléphone"),
+                field("new_owner_password", "Nouveau propriétaire — mot de passe temporaire", "password",
+                      help_text="Minimum 8 caractères. À communiquer au propriétaire."),
+                field("plan_code", "Forfait", "select", required=True, source="grant_plans",
+                      help_text="Détermine les droits sur la fiche. Aucun paiement ni facture n'est créé."),
+                field("place_name", "Nom du lieu", required=True),
+                field("place_type", "Type de lieu", "select", required=True, options=[
+                    opt("home", "Habitation"), opt("shop", "Commerce"), opt("restaurant", "Restaurant"),
+                    opt("hotel", "Hôtel"), opt("health", "Santé"), opt("office", "Bureau"),
+                    opt("school", "École"), opt("other", "Autre")]),
+                field("commune_id", "Commune", "select", required=True, source="communes"),
+                field("latitude", "Latitude (facultatif)", "number",
+                      help_text="Sans coordonnées, l'adresse est placée au centre de la commune ; l'agent la fixe à la pose."),
+                field("longitude", "Longitude (facultatif)", "number"),
+                field("access_point_note", "Point d'accès", "textarea"),
+                field("agent_id", "Agent (optionnel)", "select", source="active_agents",
+                      help_text="L'agent choisi voit la tâche dans son portail."),
+                field("scheduled_at", "Date/heure d'intervention (optionnel)", "datetime-local",
+                      help_text="Vide : l'intervention est planifiée maintenant, l'agent peut poser tout de suite."),
+                field("beacon_id", "Balise du stock (optionnel)", "select", source="available_physical_beacons",
+                      help_text="Vide : la balise réservée automatiquement à cette adresse est utilisée."),
+            ],
+            confirm="Créer cette adresse et cette installation sans commande client ?",
+        ),
+        action(
             "assign", "Affecter", "row", SUPERVISOR,
             [
                 field(
@@ -499,8 +530,8 @@ ACTION_DEFINITIONS: dict[str, list[dict[str, Any]]] = {
     ],
     "ops_procurement": [
         action("upsert_supplier", "Créer / modifier un fournisseur", "global", OPS, [field("supplier_id", "ID fournisseur (vide = création)"), field("name", "Nom", required=True), field("contact_name", "Contact"), field("email", "Email"), field("phone", "Téléphone"), field("address", "Adresse", "textarea"), field("rccm", "RCCM"), field("nif", "NIF"), field("notes", "Notes", "textarea"), field("active", "Actif", "boolean")]),
-        action("generate_po", "Générer le BC", "row", OPS, [], confirm="Générer le bon de commande ?"),
-        action("export_po_pdf", "Télécharger le BC PDF", "row", OPS, []),
+        action("generate_po", "Générer le BC", "row", OPS | SUPERVISOR, [], confirm="Générer le bon de commande ?"),
+        action("export_po_pdf", "Télécharger le BC PDF", "row", OPS | SUPERVISOR, []),
         action("export_dn_pdf", "Télécharger le BL PDF", "row", OPS, []),
         action("update_po", "Modifier le BC", "row", OPS, [field("status", "Statut", "select", options=PO_STATUS_OPTIONS, default_from="purchase_order_status"), field("payment_terms", "Conditions de paiement", default_from="payment_terms"), field("notes", "Notes", "textarea", default_from="po_notes"), field("expected_delivery", "Livraison prévue", "date", default_from="expected_delivery")]),
         action(
@@ -581,6 +612,12 @@ def catalog_for_role(resource: str, role: str) -> dict[str, Any]:
                         sources[source] = pending_generic_installation_task_options()
                     elif source == "active_agents":
                         sources[source] = active_agent_options()
+                    elif source == "owner_accounts":
+                        from .admin_grant_installation import owner_account_options
+                        sources[source] = owner_account_options()
+                    elif source == "grant_plans":
+                        from .admin_grant_installation import admin_grant_plan_options
+                        sources[source] = admin_grant_plan_options()
                     elif source == "communes":
                         sources[source] = commune_options()
                     elif source == "pending_installations":

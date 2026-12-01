@@ -1261,6 +1261,53 @@ def _load_validation_targets(
 
 
 @transaction.atomic
+def _require_fiche_for_professional_plan(
+    *,
+    pending_installation_id: str,
+    address_id: str,
+) -> None:
+    """Un forfait Pro vend une fiche : elle doit exister avant la validation.
+    Pro Basic : nom du lieu. Pro Plus : en plus au moins une photo."""
+    from entitlements import (
+        BUSINESS_MEDIA_HOURS,
+        BUSINESS_PROFILE,
+        capabilities_from_order_items,
+    )
+
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT o.items, a.category, e.id::text, e.business_name
+            FROM public.pending_installations pi
+            JOIN public.orders o ON o.id = pi.order_id
+            JOIN public.addresses a ON a.id = %s
+            LEFT JOIN public.establishments e ON e.address_id = a.id
+            WHERE pi.id = %s
+            """,
+            [address_id, pending_installation_id],
+        )
+        row = cursor.fetchone()
+        if row is None:
+            return
+        items, category, establishment_id, business_name = row
+        capabilities = set(capabilities_from_order_items(items))
+        if BUSINESS_PROFILE not in capabilities or str(category) == "habitation":
+            return
+        if not establishment_id or not str(business_name or "").strip():
+            raise PhysicalWorkflowStateError(
+                "Forfait professionnel : la fiche du lieu (nom) doit être renseignée avant validation."
+            )
+        if BUSINESS_MEDIA_HOURS in capabilities:
+            cursor.execute(
+                "SELECT count(*) FROM public.establishment_photos WHERE establishment_id = %s",
+                [establishment_id],
+            )
+            if int(cursor.fetchone()[0]) < 1:
+                raise PhysicalWorkflowStateError(
+                    "Forfait Pro Plus : ajoutez au moins une photo à la fiche avant validation."
+                )
+
+
 def validate_physical_installation(
     *,
     pending_installation_id: str,
@@ -1358,6 +1405,11 @@ def validate_physical_installation(
         raise PhysicalWorkflowStateError(
             "Niveau de verification incompatible avec la validation."
         )
+
+    _require_fiche_for_professional_plan(
+        pending_installation_id=str(pending_id),
+        address_id=str(address_id),
+    )
 
     with connection.cursor() as cursor:
         cursor.execute(
