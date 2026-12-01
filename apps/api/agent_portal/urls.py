@@ -9,6 +9,13 @@ from .views import (
 
 
 from .views import AgentTaskCompleteView
+from .fiche_views import (
+    AgentFicheView,
+    AgentOfferDetailView,
+    AgentOffersView,
+    AgentPhotoDetailView,
+    AgentPhotosView,
+)
 
 
 urlpatterns = [
@@ -45,4 +52,9 @@ urlpatterns = [
         name="agent-task-complete",
     ),
 
+    path("tasks/<uuid:pending_installation_id>/fiche/", AgentFicheView.as_view(), name="agent-fiche"),
+    path("tasks/<uuid:pending_installation_id>/fiche/offers/", AgentOffersView.as_view(), name="agent-fiche-offers"),
+    path("tasks/<uuid:pending_installation_id>/fiche/offers/<uuid:offer_id>/", AgentOfferDetailView.as_view(), name="agent-fiche-offer"),
+    path("tasks/<uuid:pending_installation_id>/fiche/photos/", AgentPhotosView.as_view(), name="agent-fiche-photos"),
+    path("tasks/<uuid:pending_installation_id>/fiche/photos/<uuid:photo_id>/", AgentPhotoDetailView.as_view(), name="agent-fiche-photo"),
 ]
