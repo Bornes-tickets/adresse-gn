@@ -22,6 +22,7 @@ import { toast } from "sonner";
 
 import { BeaconMap } from "@/components/BeaconMap";
 import { ClaimDialog } from "@/components/ClaimDialog";
+import { EstablishmentSheet } from "./establishment-sheet";
 import { InstallBanner } from "@/components/InstallBanner";
 import { ReportSheet } from "@/components/ReportSheet";
 import { ShareSheet } from "@/components/ShareSheet";
@@ -173,6 +174,12 @@ export function AddressDetailPage({
   const [
     claimOpen,
     setClaimOpen,
+  ] =
+    useState(false);
+
+  const [
+    establishmentOpen,
+    setEstablishmentOpen,
   ] =
     useState(false);
 
@@ -913,9 +920,7 @@ export function AddressDetailPage({
               variant="ghost"
               className="mt-1 h-11 w-full text-sm"
               onClick={() =>
-                toast.info(
-                  "La fiche établissement sera migrée dans une prochaine étape.",
-                )
+                setEstablishmentOpen(true)
               }
             >
               <Building2 className="size-4" />
@@ -948,6 +953,18 @@ export function AddressDetailPage({
         beaconId={beaconId}
         number={address.public_number}
       />
+
+      {establishmentOpen && address.business_name && (
+        <EstablishmentSheet
+          number={address.public_number}
+          name={address.business_name}
+          phone={address.phone}
+          openingHours={address.opening_hours}
+          description={address.description}
+          coverUrl={address.cover_url}
+          onClose={() => setEstablishmentOpen(false)}
+        />
+      )}
 
       <ClaimDialog
         open={claimOpen}
