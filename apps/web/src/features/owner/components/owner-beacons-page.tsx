@@ -584,6 +584,12 @@ export function OwnerBeaconsPage() {
                       </Button>
                     )}
 
+                    {beacon.category !== "habitation" && (
+                      <Button variant="outline" size="sm" asChild>
+                        <a href={`/mon-compte/adresses/${beacon.address_id}/fiche`}>Ma fiche</a>
+                      </Button>
+                    )}
+
                     <Button
                       variant="outline"
                       size="sm"

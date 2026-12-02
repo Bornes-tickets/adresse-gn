@@ -15,7 +15,6 @@ import {
   ChevronRight,
   CircleAlert,
   Eye,
-  History,
   MapPin,
   RadioTower,
   Search,
@@ -30,13 +29,22 @@ import {
 import {
   type BackofficeAddressDetailResponse,
   type BackofficeAddressListResponse,
+  type BackofficeActionDefinition,
+  getBackofficeActionCatalog,
   getBackofficeAddress,
   listBackofficeAddresses,
 } from "../api";
 
 import {
+  ResourceActionButtons,
   StandaloneResourceActions,
 } from "./resource-actions";
+
+import {
+  EstablishmentEditor,
+} from "./establishment-editor";
+import { EstablishmentSummary } from "./establishment-summary";
+import { AddressAudit } from "./address-audit";
 
 
 const CATEGORIES = [
@@ -229,49 +237,6 @@ function DetailRow({
         {value ?? "—"}
       </dd>
     </div>
-  );
-}
-
-
-function normalizeJsonForDisplay(
-  value: unknown,
-): unknown {
-  if (typeof value !== "string") {
-    return value;
-  }
-
-  try {
-    return JSON.parse(value) as unknown;
-  } catch {
-    return value;
-  }
-}
-
-
-function JsonBlock({
-  value,
-}: {
-  value: unknown;
-}) {
-  if (value == null) {
-    return (
-      <span className="text-slate-400">
-        —
-      </span>
-    );
-  }
-
-  const normalized =
-    normalizeJsonForDisplay(value);
-
-  return (
-    <pre className="mt-2 max-h-52 overflow-auto whitespace-pre-wrap rounded-lg bg-slate-950 p-3 text-[11px] leading-relaxed text-slate-100">
-      {JSON.stringify(
-        normalized,
-        null,
-        2,
-      )}
-    </pre>
   );
 }
 
@@ -661,145 +626,78 @@ function AddressDetail({
 
             {detail.establishment
               ? (
-                  <dl className="mt-3">
-                    <DetailRow
-                      label="Raison commerciale"
-                      value={
-                        detail.establishment
-                          .business_name
-                      }
-                    />
-
-                    <DetailRow
-                      label="Téléphone"
-                      value={
-                        detail.establishment
-                          .phone
-                      }
-                    />
-
-                    <DetailRow
-                      label="Description"
-                      value={
-                        detail.establishment
-                          .description
-                      }
-                    />
-
-                    <DetailRow
-                      label="Couverture"
-                      value={
-                        detail.establishment
-                          .cover_url
-                      }
-                    />
-
-                    <div className="border-b py-3 last:border-b-0">
-                      <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">
-                        Horaires
-                      </dt>
-
-                      <dd>
-                        <JsonBlock
-                          value={
-                            detail.establishment
-                              .opening_hours
-                          }
-                        />
-                      </dd>
-                    </div>
-                  </dl>
+                  <EstablishmentSummary
+                    name={detail.establishment.business_name}
+                    phone={detail.establishment.phone}
+                    description={detail.establishment.description}
+                    hours={detail.establishment.opening_hours}
+                  />
                 )
               : (
                   <p className="mt-3 text-sm text-slate-500">
                     Aucun établissement associé.
                   </p>
                 )}
+
+            <EstablishmentEditor
+              addressId={detail.address.id}
+              category={detail.address.category}
+              onSaved={onChanged}
+            />
           </section>
 
-          <section className="rounded-2xl border p-5">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <History className="h-5 w-5 text-slate-400" />
-
-                <h3 className="font-semibold">
-                  Historique d’audit
-                </h3>
-              </div>
-
-              <span className="text-xs text-slate-400">
-                {detail.journal.length}
-                {" événement(s)"}
-              </span>
-            </div>
-
-            {detail.journal.length
-              ? (
-                  <div className="mt-4 space-y-3">
-                    {detail.journal.map(
-                      (event) => (
-                        <article
-                          key={event.id}
-                          className="rounded-xl border bg-slate-50 p-4"
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="text-sm font-medium text-slate-900">
-                              {event.action}
-                            </span>
-
-                            <span className="text-xs text-slate-500">
-                              {formatDate(
-                                event.created_at,
-                              )}
-                            </span>
-                          </div>
-
-                          <p className="mt-2 text-xs text-slate-500">
-                            Acteur :
-                            {" "}
-                            {event.actor_id
-                              || "non renseigné"}
-                          </p>
-
-                          <div className="mt-3 grid gap-3 lg:grid-cols-2">
-                            <div>
-                              <p className="text-xs font-medium text-slate-500">
-                                Avant
-                              </p>
-
-                              <JsonBlock
-                                value={
-                                  event.before
-                                }
-                              />
-                            </div>
-
-                            <div>
-                              <p className="text-xs font-medium text-slate-500">
-                                Après
-                              </p>
-
-                              <JsonBlock
-                                value={
-                                  event.after
-                                }
-                              />
-                            </div>
-                          </div>
-                        </article>
-                      ),
-                    )}
-                  </div>
-                )
-              : (
-                  <p className="mt-3 text-sm text-slate-500">
-                    Aucun événement d’audit.
-                  </p>
-                )}
-          </section>
+          <AddressAudit events={detail.journal} />
         </div>
       </aside>
     </div>
+  );
+}
+
+
+function GrantInstallationButton({
+  onComplete,
+}: {
+  onComplete: () => void | Promise<void>;
+}) {
+  const [actions, setActions] = useState<BackofficeActionDefinition[]>([]);
+  const [loadError, setLoadError] = useState("");
+
+  useEffect(() => {
+    let alive = true;
+    async function load() {
+      try {
+        const token = await getAccessToken();
+        if (!token) return;
+        const result = await getBackofficeActionCatalog(token, "supervisor_installations");
+        if (alive) {
+          setActions(result.actions.filter((item) => item.key === "grant_installation"));
+        }
+      } catch (error) {
+        if (alive) {
+          setLoadError(error instanceof Error ? error.message : "Actions indisponibles.");
+        }
+      }
+    }
+    void load();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  if (loadError) {
+    return <p className="max-w-xs text-xs text-red-600">Attribution indisponible : {loadError}</p>;
+  }
+
+  if (actions.length === 0) return null;
+
+  return (
+    <ResourceActionButtons
+      resource="supervisor_installations"
+      actions={actions}
+      row={null}
+      scope="global"
+      onComplete={onComplete}
+    />
   );
 }
 
@@ -1039,6 +937,8 @@ export function AdminAddressesPage() {
             Consultation administrative des adresses Adresse GN.
           </p>
         </div>
+
+        <GrantInstallationButton onComplete={() => setPage(1)} />
 
         {data && (
           <div className="rounded-xl border bg-white px-4 py-3 text-right shadow-sm">
