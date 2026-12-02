@@ -3,91 +3,16 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import {
-  ArrowRight,
-  Check,
   Loader2,
 } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { loadPlans } from "@/features/checkout/api";
 import type { PublicPlan } from "@/features/checkout/types";
-
-function localizedText(
-  value: Record<string, string> | null,
-  fallback: string,
-): string {
-  if (!value) {
-    return fallback;
-  }
-
-  return (
-    value.fr ??
-    value.FR ??
-    value.en ??
-    fallback
-  );
-}
 
 function formatGnf(value: number): string {
   return new Intl.NumberFormat("fr-FR").format(
     Number(value || 0),
   );
-}
-
-function planFeatures(plan: PublicPlan): string[] {
-  const raw = plan.features as unknown;
-
-  if (Array.isArray(raw)) {
-    return raw
-      .map((item) => String(item))
-      .filter(Boolean)
-      .slice(0, 6);
-  }
-
-  if (raw && typeof raw === "object") {
-    const source = raw as Record<string, unknown>;
-
-    const localized =
-      source.fr ??
-      source.FR ??
-      source.en ??
-      source.items;
-
-    if (Array.isArray(localized)) {
-      return localized
-        .map((item) => String(item))
-        .filter(Boolean)
-        .slice(0, 6);
-    }
-
-    return Object.values(source)
-      .filter(
-        (item): item is string =>
-          typeof item === "string" &&
-          item.trim().length > 0,
-      )
-      .slice(0, 6);
-  }
-
-  return [];
-}
-
-function planAudienceLabel(plan: PublicPlan): string {
-  if (plan.code === "pro") {
-    return "Professionnels";
-  }
-
-  if (plan.code === "residentiel_standard") {
-    return "Résidentiel";
-  }
-
-  return "Particuliers";
 }
 
 export default function PricingPage() {
@@ -293,9 +218,9 @@ export default function PricingPage() {
             {audience === "professionnel" && (
               <div className="mt-5 grid gap-4 md:grid-cols-3">
                 {[
-                  ["Pro Basic", "350 000 GNF", "Pour un commerce ou un site professionnel.", ["Adresse GN professionnelle", "Balise avec QR code", "Fiche établissement", "Pose sur site"]],
-                  ["Pro Plus", "600 000 GNF", "Pour les besoins renforcés et la visibilité métier.", ["Tout Pro Basic", "Traitement prioritaire", "Informations établissement enrichies", "Accompagnement personnalisé"]],
-                  ["Multi-sites", "Sur devis", "Pour plusieurs agences, bureaux ou implantations.", ["Déploiement multi-sites", "Adresses centralisées", "Accompagnement de déploiement", "Intégration adaptée au besoin"]],
+                  ["Pro Basic", "350 000 GNF", "Pour un commerce ou un site professionnel.", ["Adresse GN professionnelle", "Balise avec QR code et pose sur site", "Fiche établissement : nom, téléphone, horaires, contacts", "Statistiques de consultation 30 jours", "Réception des avis clients"]],
+                  ["Pro Plus", "600 000 GNF", "Pour les besoins renforcés et la visibilité métier.", ["Tout Pro Basic", "Offres, photos et tarifs de votre activité (chambres, carte, services…)", "Informations propres à votre métier", "Pose prioritaire et remplacement de balise 12 mois", "Comptes d’équipe et statistiques 90 jours", "Réponse aux avis et badge établissement vérifié"]],
+                  ["Multi-sites", "Sur devis", "Pour plusieurs agences, bureaux ou implantations.", ["Tout Pro Plus", "Plusieurs adresses sur un seul compte", "Tableau de bord et statistiques consolidés", "Accès API (bientôt)", "Facture unique et interlocuteur dédié"]],
                 ].map(([title, price, description, features], index) => (
                   <article
                     key={title as string}
@@ -343,8 +268,10 @@ export default function PricingPage() {
                         Administrations, représentations, ONG et organisations : une offre adaptée à vos sites, à vos volumes et à vos contraintes de déploiement.
                       </p>
                       <div className="mt-4 grid gap-2 text-xs text-slate-600 sm:grid-cols-2">
-                        <span>✓ Référencement des sites</span>
+                        <span>✓ Référencement des sites en lot</span>
                         <span>✓ Déploiement coordonné</span>
+                        <span>✓ Accès par service et par rôle</span>
+                        <span>✓ Rapports périodiques</span>
                         <span>✓ Accompagnement dédié</span>
                         <span>✓ Offre chiffrée sur devis</span>
                       </div>
@@ -363,23 +290,30 @@ export default function PricingPage() {
                 <p className="mt-1 text-[11px] text-slate-500">Ce que chaque formule inclut, en un coup d’œil.</p>
               </div>
               <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200 bg-white">
-                <table className="w-full min-w-[760px] border-collapse text-[9.5px]">
+                <table className="w-full min-w-[860px] border-collapse text-[9.5px]">
                   <thead>
                     <tr className="border-b border-slate-200 bg-slate-50/70 text-slate-600">
-                      {["Fonctionnalité","Numérique seule","Résidentiel Standard","Résidentiel Premium","Pro Basic","Pro Plus"].map((head) => (
+                      {["Fonctionnalité","Numérique seule","Résidentiel Standard","Résidentiel Premium","Pro Basic","Pro Plus","Multi-sites"].map((head) => (
                         <th key={head} className={`px-3 py-2 font-semibold ${head === "Fonctionnalité" ? "text-left" : ""}`}>{head}</th>
                       ))}
                     </tr>
                   </thead>
                   <tbody className="text-center text-slate-600">
                     {[
-                      ["Numéro d’adresse unique","✓","✓","✓","✓","✓"],
-                      ["Balise physique avec QR code","—","✓","✓","✓","✓"],
-                      ["Pose par un agent agréé","—","✓","Prioritaire 72 h","✓","Prioritaire"],
-                      ["Fiche établissement publique","—","—","—","Incluse","Incluse"],
-                      ["Statistiques de consultation","—","—","—","30 jours","90 jours"],
-                      ["Comptes d’équipe","—","—","—","—","✓"],
-                      ["Abonnement mensuel","Aucun","Aucun","Aucun","50 000 GNF","100 000 GNF"],
+                      ["Numéro d’adresse unique","✓","✓","✓","✓","✓","✓"],
+                      ["Balise physique avec QR code","—","✓","✓","✓","✓","✓"],
+                      ["Pose par un agent agréé","—","✓","Prioritaire 72 h","✓","Prioritaire","Prioritaire"],
+                      ["Fiche établissement publique","—","—","—","Incluse","Incluse","Incluse"],
+                      ["Offres, photos et tarifs de l’activité","—","—","—","—","✓","✓"],
+                      ["Informations propres au métier","—","—","—","—","✓","✓"],
+                      ["Avis clients","—","—","—","Réception","Réponse","Réponse"],
+                      ["Badge établissement vérifié","—","—","—","—","✓","✓"],
+                      ["Statistiques de consultation","—","—","—","30 jours","90 jours","90 jours"],
+                      ["Comptes d’équipe","—","—","—","—","✓","✓"],
+                      ["Remplacement de la balise","—","—","12 mois","—","12 mois","12 mois"],
+                      ["Plusieurs adresses sur un compte","—","—","—","—","—","✓"],
+                      ["Accès API","—","—","—","—","—","Bientôt"],
+                      ["Abonnement mensuel","Aucun","Aucun","Aucun","50 000 GNF","100 000 GNF","Sur devis"],
                     ].map((row) => (
                       <tr key={row[0]} className="border-b border-slate-100 last:border-0">
                         {row.map((cell, index) => (
