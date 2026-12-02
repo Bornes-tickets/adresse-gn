@@ -411,6 +411,29 @@ ACTION_DEFINITIONS: dict[str, list[dict[str, Any]]] = {
             confirm="Créer cette adresse et cette installation sans commande client ?",
         ),
         action(
+            "grant_batch", "Importer en lot (CSV)", "global", ADMIN,
+            [
+                field("owner_id", "Propriétaire (compte existant)", "select", source="owner_accounts",
+                      help_text="Le compte de l'organisation. Laissez vide pour en créer un ci-dessous."),
+                field("new_owner_name", "Nouveau propriétaire — nom complet"),
+                field("new_owner_email", "Nouveau propriétaire — email"),
+                field("new_owner_phone", "Nouveau propriétaire — téléphone"),
+                field("new_owner_password", "Nouveau propriétaire — mot de passe temporaire", "password",
+                      help_text="Minimum 8 caractères. À communiquer au propriétaire."),
+                field("plan_code", "Forfait (commun à toutes les lignes)", "select", required=True, source="grant_plans"),
+                field("agent_id", "Agent (optionnel, commun à toutes les lignes)", "select", source="active_agents"),
+                field("rows", "Lieux à créer (une ligne par lieu)", "textarea", required=True,
+                      help_text="Colonnes : nom ; commune ; type ; latitude ; longitude ; note d'accès. "
+                                "Seuls nom et commune sont obligatoires. Types : commerce, restaurant, hôtel, santé, "
+                                "bureau, école, habitation, autre. Maximum 100 lignes. Exemple : Pharmacie Centrale;Kaloum;santé"),
+            ],
+            confirm="Créer toutes ces adresses et installations sans commande client ?",
+        ),
+        action(
+            "communes_reference", "Communes sans position GPS", "global", ADMIN, [],
+            confirm="Télécharger la liste des communes et de leur position de référence ?",
+        ),
+        action(
             "assign", "Affecter", "row", SUPERVISOR,
             [
                 field(

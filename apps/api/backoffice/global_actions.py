@@ -158,6 +158,39 @@ def _physical_action(
     raise ActionError("Action physique invalide.")
 
 
+def _grant_owner_id(actor: dict[str, Any], data: dict[str, Any]) -> str:
+    owner_id = optional_text(data, "owner_id")
+    if owner_id:
+        return owner_id
+    created = external_create_user(
+        actor,
+        {
+            "email": required_text(data, "new_owner_email", "L'email du nouveau propriétaire"),
+            "full_name": required_text(data, "new_owner_name", "Le nom du nouveau propriétaire"),
+            "phone": optional_text(data, "new_owner_phone"),
+            "role": "user",
+            "temporary_password": data.get("new_owner_password"),
+        },
+    )
+    return str(created["user_id"])
+
+
+def _grant_batch_action(actor: dict[str, Any], data: dict[str, Any]) -> dict[str, Any]:
+    from .admin_grant_batch import run_batch
+
+    owner_id = _grant_owner_id(actor, data)
+    try:
+        return run_batch(
+            actor_id=actor["user_id"],
+            owner_id=owner_id,
+            plan_code=required_text(data, "plan_code", "Le forfait"),
+            agent_id=optional_text(data, "agent_id"),
+            text=str(data.get("rows") or ""),
+        )
+    except ValueError as exc:
+        raise ActionError(str(exc)) from exc
+
+
 def _grant_installation_action(
     actor: dict[str, Any],
     data: dict[str, Any],
@@ -167,19 +200,7 @@ def _grant_installation_action(
         grant_installation_without_order,
     )
 
-    owner_id = optional_text(data, "owner_id")
-    if not owner_id:
-        created = external_create_user(
-            actor,
-            {
-                "email": required_text(data, "new_owner_email", "L'email du nouveau propriétaire"),
-                "full_name": required_text(data, "new_owner_name", "Le nom du nouveau propriétaire"),
-                "phone": optional_text(data, "new_owner_phone"),
-                "role": "user",
-                "temporary_password": data.get("new_owner_password"),
-            },
-        )
-        owner_id = str(created["user_id"])
+    owner_id = _grant_owner_id(actor, data)
 
     raw_lat = optional_text(data, "latitude")
     raw_lng = optional_text(data, "longitude")
@@ -412,6 +433,12 @@ def execute_action(
     if resource == "supervisor_installations":
         if action == "grant_installation":
             return _grant_installation_action(actor, data)
+        if action == "grant_batch":
+            return _grant_batch_action(actor, data)
+        if action == "communes_reference":
+            from .admin_grant_batch import communes_reference_report
+
+            return communes_reference_report()
         if action in {"assign", "reassign", "schedule"}:
             return _supervisor_dispatch_action(
                 actor,

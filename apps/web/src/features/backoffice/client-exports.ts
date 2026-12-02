@@ -850,6 +850,25 @@ export async function handleBackofficeActionResult(
       payload.kind ?? "",
     );
 
+  if(kind === "text_report"){
+    const blob = new Blob(
+      [String(payload.content ?? "")],
+      { type: "text/csv;charset=utf-8" },
+    );
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = String(payload.filename ?? "rapport.csv");
+    link.click();
+    URL.revokeObjectURL(url);
+
+    if(payload.summary){
+      window.alert(String(payload.summary));
+    }
+
+    return true;
+  }
+
   if(
     kind === "qr_pdf"
     || kind === "qr_zip"

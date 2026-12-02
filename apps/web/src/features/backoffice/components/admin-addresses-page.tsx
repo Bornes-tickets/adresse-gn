@@ -670,7 +670,7 @@ function GrantInstallationButton({
         if (!token) return;
         const result = await getBackofficeActionCatalog(token, "supervisor_installations");
         if (alive) {
-          setActions(result.actions.filter((item) => item.key === "grant_installation"));
+          setActions(result.actions.filter((item) => item.key === "grant_installation" || item.key === "grant_batch" || item.key === "communes_reference"));
         }
       } catch (error) {
         if (alive) {
