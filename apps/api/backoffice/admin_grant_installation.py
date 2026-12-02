@@ -167,6 +167,17 @@ def grant_installation_without_order(
                     [commune["commune_id"]],
                 )
                 center = cursor.fetchone()
+            if center is None:
+                # Dernier repli : centre de la prefecture historique (position tres approximative,
+                # a corriger par l'agent a la pose).
+                cursor.execute(
+                    """
+                    SELECT ST_Y(reference_point::geometry), ST_X(reference_point::geometry)
+                    FROM public.communes WHERE id = %s AND reference_point IS NOT NULL
+                    """,
+                    [commune["commune_id"]],
+                )
+                center = cursor.fetchone()
         if center is None:
             raise AdminGrantError(
                 "Aucune position de référence pour cette commune : renseignez les coordonnées GPS."

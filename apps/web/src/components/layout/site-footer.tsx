@@ -43,7 +43,7 @@ const footerColumns = [
     title: "Légal",
     links: [
       { label: "Confidentialité", href: "/confidentialite" },
-      { label: "Mentions légales", href: "/confidentialite" },
+      { label: "Mentions légales", href: "/mentions-legales" },
       { label: "Conditions d’utilisation", href: "/confidentialite" },
     ],
   },
@@ -138,6 +138,16 @@ export function SiteFooter() {
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-[11px] text-slate-500">
               © {new Date().getFullYear()} Adresse GN. Tous droits réservés.
+              {" "}Limites administratives :{" "}
+              <a
+                href="https://www.geoboundaries.org"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline decoration-slate-700 underline-offset-2 hover:text-slate-300"
+              >
+                geoBoundaries
+              </a>{" "}
+              (PAM / OCHA, CC BY 3.0 IGO).
             </p>
 
             <div className="flex items-center gap-2">
