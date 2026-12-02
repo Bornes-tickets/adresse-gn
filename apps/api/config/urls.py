@@ -64,6 +64,11 @@ urlpatterns = [
     ),
 
     path(
+        "api/v1/partner/",
+        include("owner_portal.partner_urls"),
+    ),
+
+    path(
         "api/v1/auth/me/",
         AuthMeView.as_view(),
         name="auth-me",

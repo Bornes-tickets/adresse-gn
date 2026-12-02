@@ -112,3 +112,55 @@ class OwnerTeamMemberView(APIView):
                 return Response({"detail": "Membre introuvable."}, status=404)
             insert_audit(cursor, actor_id=uid, action="owner.team_remove", entity_id=str(member_id), before=None, after=None)
         return Response(status=204)
+
+
+class OwnerApiKeysView(APIView):
+    """Cles API du proprietaire (forfait avec acces API). La cle complete n'est montree qu'a la creation."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        from .api_keys import MAX_KEYS, has_api_access
+        uid = _uid(request)
+        with connection.cursor() as cursor:
+            can = has_api_access(cursor, uid)
+            cursor.execute(
+                "SELECT id::text, name, key_prefix, created_at, last_used_at, "
+                "(SELECT count(*) FROM public.api_usage u WHERE u.key_id = k.id AND u.ts >= date_trunc('month', now())) "
+                "FROM public.api_keys k WHERE owner_id = %s AND revoked_at IS NULL AND active ORDER BY created_at",
+                [uid],
+            )
+            keys = [{"id": r[0], "name": r[1], "prefix": r[2], "created_at": r[3].isoformat(),
+                     "last_used_at": r[4].isoformat() if r[4] else None, "calls_this_month": int(r[5])}
+                    for r in cursor.fetchall()]
+        return Response({"can_use": can, "max_keys": MAX_KEYS, "keys": keys})
+
+    def post(self, request):
+        from .api_keys import MAX_KEYS, create_key, has_api_access
+        uid = _uid(request)
+        name = str((request.data or {}).get("name") or "").strip()[:60] or "Ma clé"
+        with transaction.atomic(), connection.cursor() as cursor:
+            if not has_api_access(cursor, uid):
+                return Response({"detail": "L'accès API est inclus dans le forfait Multi-sites."}, status=403)
+            cursor.execute("SELECT count(*) FROM public.api_keys WHERE owner_id = %s AND revoked_at IS NULL AND active", [uid])
+            if cursor.fetchone()[0] >= MAX_KEYS:
+                return Response({"detail": f"Maximum {MAX_KEYS} clés actives. Révoquez-en une d'abord."}, status=409)
+        created = create_key(uid, name)
+        with connection.cursor() as cursor:
+            insert_audit(cursor, actor_id=uid, action="owner.api_key_create", entity_id=created["id"], before=None, after={"name": name})
+        return Response(created, status=201)
+
+
+class OwnerApiKeyDetailView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def delete(self, request, key_id):
+        uid = _uid(request)
+        with transaction.atomic(), connection.cursor() as cursor:
+            cursor.execute(
+                "UPDATE public.api_keys SET revoked_at = now(), active = false WHERE id = %s AND owner_id = %s AND revoked_at IS NULL RETURNING id",
+                [str(key_id), uid],
+            )
+            if cursor.fetchone() is None:
+                return Response({"detail": "Clé introuvable."}, status=404)
+            insert_audit(cursor, actor_id=uid, action="owner.api_key_revoke", entity_id=str(key_id), before=None, after=None)
+        return Response(status=204)

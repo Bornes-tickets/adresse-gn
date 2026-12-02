@@ -9,7 +9,7 @@ from .fiche_views import (
     OwnerReviewReplyView,
     OwnerStatisticsView,
 )
-from .team_views import OwnerTeamMemberView, OwnerTeamView
+from .team_views import OwnerApiKeyDetailView, OwnerApiKeysView, OwnerTeamMemberView, OwnerTeamView
 from .views import (
     OwnerBeaconDetailView,
     OwnerBeaconListView,
@@ -70,6 +70,8 @@ urlpatterns = [
         name="owner-favorite-detail",
     ),
 
+    path("api-keys/", OwnerApiKeysView.as_view(), name="owner-api-keys"),
+    path("api-keys/<uuid:key_id>/", OwnerApiKeyDetailView.as_view(), name="owner-api-key"),
     path("team/", OwnerTeamView.as_view(), name="owner-team"),
     path("team/<uuid:member_id>/", OwnerTeamMemberView.as_view(), name="owner-team-member"),
     path("statistics/", OwnerStatisticsView.as_view(), name="owner-statistics"),
