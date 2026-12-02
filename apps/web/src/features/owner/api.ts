@@ -137,7 +137,7 @@ async function ownerFetch<T>(
 
   } catch {
     throw new OwnerApiError(
-      "Réponse Django invalide.",
+      "Réponse du service invalide.",
       response.status,
     );
   }

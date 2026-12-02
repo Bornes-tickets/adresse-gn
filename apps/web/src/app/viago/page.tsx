@@ -896,7 +896,7 @@ export default function ViagoPage() {
     } catch (error) {
       setMessage(looksLikeAddressGN(q)
         ? (error instanceof Error && !(error instanceof TypeError)
-            ? error.message : "Service Adresse GN indisponible. Vérifiez que l'API Adresse GN est accessible.")
+            ? error.message : "Service Adresse GN indisponible. Réessayez dans un instant.")
         : "Recherche de lieux indisponible. Vous pouvez choisir la destination sur la carte.");
     } finally {
       setSearching(false);
@@ -923,7 +923,7 @@ export default function ViagoPage() {
     setSelection("end");
     setStartQuery("Conakry — départ test");
     setEndQuery("Conakry — arrivée test");
-    setMessage("Trajet témoin chargé. Calcul automatique en cours dès que l’API est accessible.");
+    setMessage("Trajet d’aperçu chargé. Calcul en cours dès que le service est accessible.");
     setSheetOpen(true);
   }
 
@@ -1051,7 +1051,7 @@ export default function ViagoPage() {
       });
       if (controller.signal.aborted) return;
       if (!response.ok) {
-        if (response.status === 404) throw new Error("API Viago non activée sur le serveur de routage.");
+        if (response.status === 404) throw new Error("Calcul d’itinéraire indisponible pour le moment.");
         if (response.status === 401 || response.status === 403) throw new Error("Accès au moteur Viago refusé (origine non autorisée ou jeton invalide). Relancez lancer_viago_national.ps1.");
         throw new Error(`Calcul d’itinéraire indisponible (HTTP ${response.status}).`);
       }

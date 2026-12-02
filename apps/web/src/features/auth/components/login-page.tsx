@@ -200,7 +200,7 @@ export function LoginPage({
         .signOut();
 
       throw new Error(
-        "L'identité retournée par Django ne correspond pas à la session Supabase.",
+        "Votre identité n'a pas pu être vérifiée. Reconnectez-vous.",
       );
     }
 

@@ -44,7 +44,7 @@ function requireNativeBridge(cap: NativeBridge): asserts cap is NativeBridge & {
 } {
   if (cap.isPluginAvailable?.("Geolocation") === false ||
       typeof cap.nativePromise !== "function" || typeof cap.nativeCallback !== "function") {
-    throw { code: 1, message: "Pont GPS Android indisponible. Reconstruire l’APK Viago DEV." };
+    throw { code: 1, message: "GPS Android indisponible. Mettez l’application à jour." };
   }
 }
 

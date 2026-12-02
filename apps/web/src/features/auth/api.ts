@@ -52,7 +52,7 @@ export async function verifyDjangoSession(
       response.status === 403
     ) {
       throw new Error(
-        "La session Supabase n'a pas été acceptée par Django.",
+        "Votre session n'a pas pu être validée. Reconnectez-vous.",
       );
     }
 
@@ -67,7 +67,7 @@ export async function verifyDjangoSession(
     ) as AuthMeResponse;
   } catch {
     throw new Error(
-      "Django a retourné une réponse d'authentification invalide.",
+      "Réponse d'authentification invalide.",
     );
   }
 }

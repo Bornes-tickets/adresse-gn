@@ -13,7 +13,7 @@ export async function speakViagoFrench(text: string): Promise<void> {
   if (typeof window === "undefined") throw new Error("Audio non disponible sur ce terminal.");
   if (Capacitor.isNativePlatform()) {
     if (!Capacitor.isPluginAvailable("ViagoVoice")) {
-      throw new Error("Module vocal Android absent : installez le nouvel APK G1-P5.");
+      throw new Error("Guidage vocal indisponible : mettez l’application à jour.");
     }
     await nativeVoice.speak({text});
     return;

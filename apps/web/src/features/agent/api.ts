@@ -224,7 +224,7 @@ async function requestJson<T>(
     ) as T;
   } catch {
     throw new AgentApiError(
-      "Réponse Django invalide.",
+      "Réponse du service invalide.",
       response.status,
     );
   }

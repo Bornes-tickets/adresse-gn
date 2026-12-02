@@ -8,10 +8,8 @@ import {
   Check,
   Crosshair,
   Loader2,
-  Mail,
   MessageCircle,
   ShieldCheck,
-  Smartphone,
   Truck,
   Zap
 } from "lucide-react";
@@ -20,8 +18,6 @@ import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
-  CardHeader,
-  CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -607,62 +603,6 @@ export default function CommanderPage({
     setDraft((current) => ({ ...current, ...values }));
   }
 
-  function next() {
-    setError("");
-
-    if (step === "need") {
-      setStep("location");
-      return;
-    }
-
-    if (step === "location") {
-      if (draft.lat === null || draft.lng === null) {
-        setError("Confirmez la position GPS du lieu.");
-        return;
-      }
-
-      if (!draft.communeId) {
-        setError("S├®lectionnez la commune.");
-        return;
-      }
-
-      setStep("contact");
-      return;
-    }
-
-    if (step === "contact") {
-      if (!draft.fullName.trim()) {
-        setError("Renseignez le nom et pr├®nom.");
-        return;
-      }
-
-      if (!normalizePhone(draft.phone)) {
-        setError("Renseignez un num├®ro guin├®en valide.");
-        return;
-      }
-
-      setStep("offer");
-      return;
-    }
-
-    if (step === "offer") {
-      if (!selectedPlan) {
-        setError("Choisissez une offre.");
-        return;
-      }
-
-      setStep("otp");
-    }
-  }
-
-  function back() {
-    setError("");
-    if (step === "location") setStep("need");
-    if (step === "contact") setStep("location");
-    if (step === "offer") setStep("contact");
-    if (step === "otp") setStep("offer");
-  }
-
   function continueToOtp() {
     setError("");
 
@@ -1116,7 +1056,7 @@ export default function CommanderPage({
                           type="button"
                           disabled
                           aria-disabled="true"
-                          title="Cette formule est affichée à titre tarifaire. Son plan de commande backend n'est pas encore activé."
+                          title="Cette formule n'est pas encore disponible à la commande."
                           className="flex w-full cursor-not-allowed items-center justify-between gap-4 rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-left opacity-90"
                         >
                           <div className="min-w-0">

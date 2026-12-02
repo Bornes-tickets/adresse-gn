@@ -1076,7 +1076,7 @@ export function SupportFieldGpsPage() {
 
               <p className="text-xs text-muted-foreground">
                 Ce stockage reste local à cet appareil.
-                Il ne crée aucune donnée dans Supabase ou Django.
+                Il n’envoie aucune donnée au serveur.
               </p>
             </CardContent>
           </Card>

@@ -138,7 +138,7 @@ async function authenticatedFetch<T>(
     ) as T;
   } catch {
     throw new BackofficeApiError(
-      "Réponse Django invalide.",
+      "Réponse du service invalide.",
       response.status,
     );
   }
@@ -1038,6 +1038,26 @@ export function getBackofficeActionCatalog(
       method: "GET",
       signal,
     },
+  );
+}
+
+
+/** Publie une installation terminée, identifiée par pending_installations.id. */
+export function publishPhysicalAddress(
+  accessToken: string,
+  pendingInstallationId: string,
+) {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(pendingInstallationId)) {
+    throw new BackofficeApiError(
+      "Identifiant de demande d’installation invalide.",
+      400,
+    );
+  }
+
+  return authenticatedFetch<Record<string, unknown>>(
+    `${API_BASE_URL}/api/v1/backoffice/pending-installations/${encodeURIComponent(pendingInstallationId)}/publish/`,
+    accessToken,
+    { method: "POST" },
   );
 }
 

@@ -286,7 +286,7 @@ export function OwnerSettingsPage() {
 
       if (signOutError) {
         console.warn(
-          "Nettoyage local Supabase incomplet après désactivation.",
+          "La déconnexion locale est incomplète après la désactivation.",
           signOutError,
         );
       }
