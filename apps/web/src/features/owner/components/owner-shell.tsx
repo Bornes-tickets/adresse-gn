@@ -21,12 +21,14 @@ import type {
 } from "lucide-react";
 
 import {
+  BarChart3,
   Flag,
   Heart,
   LayoutDashboard,
   LogOut,
   QrCode,
   Receipt,
+  Users,
   Settings,
 } from "lucide-react";
 
@@ -75,6 +77,18 @@ const SECTIONS: readonly OwnerSection[] = [
     label: "Mes favoris",
     mobileLabel: "Favoris",
     icon: Heart,
+  },
+  {
+    href: "/mon-compte/statistiques",
+    label: "Statistiques",
+    mobileLabel: "Stats",
+    icon: BarChart3,
+  },
+  {
+    href: "/mon-compte/equipe",
+    label: "Équipe",
+    mobileLabel: "Équipe",
+    icon: Users,
   },
   {
     href: "/mon-compte/commandes",
