@@ -220,7 +220,7 @@ export default function PricingPage() {
                 {[
                   ["Pro Basic", "350 000 GNF", "Pour un commerce ou un site professionnel.", ["Adresse GN professionnelle", "Balise avec QR code et pose sur site", "Fiche établissement : nom, téléphone, horaires, contacts", "Statistiques de consultation 30 jours", "Réception des avis clients"]],
                   ["Pro Plus", "600 000 GNF", "Pour les besoins renforcés et la visibilité métier.", ["Tout Pro Basic", "Offres, photos et tarifs de votre activité (chambres, carte, services…)", "Informations propres à votre métier", "Pose prioritaire et remplacement de balise 12 mois", "Comptes d’équipe et statistiques 90 jours", "Réponse aux avis et badge établissement vérifié"]],
-                  ["Multi-sites", "Sur devis", "Pour plusieurs agences, bureaux ou implantations.", ["Tout Pro Plus", "Plusieurs adresses sur un seul compte", "Tableau de bord et statistiques consolidés", "Accès API (bientôt)", "Facture unique et interlocuteur dédié"]],
+                  ["Multi-sites", "Sur devis", "Pour plusieurs agences, bureaux ou implantations.", ["Tout Pro Plus", "Plusieurs adresses sur un seul compte", "Tableau de bord et statistiques consolidés", "Accès API en lecture seule (clés personnelles)", "Facture unique et interlocuteur dédié"]],
                 ].map(([title, price, description, features], index) => (
                   <article
                     key={title as string}
@@ -268,11 +268,12 @@ export default function PricingPage() {
                         Administrations, représentations, ONG et organisations : une offre adaptée à vos sites, à vos volumes et à vos contraintes de déploiement.
                       </p>
                       <div className="mt-4 grid gap-2 text-xs text-slate-600 sm:grid-cols-2">
-                        <span>✓ Référencement des sites en lot</span>
-                        <span>✓ Déploiement coordonné</span>
-                        <span>✓ Accès par service et par rôle</span>
-                        <span>✓ Rapports périodiques</span>
+                        <span>✓ Référencement de vos sites en lot</span>
+                        <span>✓ Déploiement coordonné par notre équipe</span>
                         <span>✓ Accompagnement dédié</span>
+                        <span>✓ Accès API et statistiques consolidées</span>
+                        <span>Rôles par service (bientôt)</span>
+                        <span>Rapports périodiques (bientôt)</span>
                         <span>✓ Offre chiffrée sur devis</span>
                       </div>
                     </div>
@@ -309,10 +310,11 @@ export default function PricingPage() {
                       ["Avis clients","—","—","—","Réception","Réponse","Réponse"],
                       ["Badge établissement vérifié","—","—","—","—","✓","✓"],
                       ["Statistiques de consultation","—","—","—","30 jours","90 jours","90 jours"],
+                      ["Export des statistiques (CSV)","—","—","—","—","✓","✓"],
                       ["Comptes d’équipe","—","—","—","—","✓","✓"],
                       ["Remplacement de la balise","—","—","12 mois","—","12 mois","12 mois"],
                       ["Plusieurs adresses sur un compte","—","—","—","—","—","✓"],
-                      ["Accès API","—","—","—","—","—","Bientôt"],
+                      ["Accès API","—","—","—","—","—","✓"],
                       ["Abonnement mensuel","Aucun","Aucun","Aucun","50 000 GNF","100 000 GNF","Sur devis"],
                     ].map((row) => (
                       <tr key={row[0]} className="border-b border-slate-100 last:border-0">

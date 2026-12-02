@@ -24,6 +24,7 @@ import {
   BarChart3,
   Flag,
   Heart,
+  KeyRound,
   LayoutDashboard,
   LogOut,
   QrCode,
@@ -89,6 +90,12 @@ const SECTIONS: readonly OwnerSection[] = [
     label: "Équipe",
     mobileLabel: "Équipe",
     icon: Users,
+  },
+  {
+    href: "/mon-compte/api",
+    label: "Accès API",
+    mobileLabel: "API",
+    icon: KeyRound,
   },
   {
     href: "/mon-compte/commandes",
