@@ -30,8 +30,49 @@ RESOURCE_ROLES = {
         "super_admin",
     },
     "admin_analytics": {
-        "admin",
-        "super_admin",
+        "order_by": "ordre ASC",
+        "sql": """
+            SELECT 1 AS ordre, 'Adresses enregistrées'::text AS metric,
+                COUNT(*)::bigint AS valeur,
+                COUNT(*) FILTER (WHERE {recent})::bigint AS valeur_30j
+            FROM public.addresses t
+            UNION ALL
+            SELECT 2 AS ordre, 'Balises créées'::text AS metric,
+                COUNT(*)::bigint AS valeur,
+                COUNT(*) FILTER (WHERE {recent})::bigint AS valeur_30j
+            FROM public.beacons t
+            UNION ALL
+            SELECT 3 AS ordre, 'Installations réalisées'::text AS metric,
+                COUNT(*)::bigint AS valeur,
+                COUNT(*) FILTER (WHERE {recent})::bigint AS valeur_30j
+            FROM public.installations t
+            UNION ALL
+            SELECT 4 AS ordre, 'Recherches effectuées'::text AS metric,
+                COUNT(*)::bigint AS valeur,
+                COUNT(*) FILTER (WHERE {recent})::bigint AS valeur_30j
+            FROM public.search_logs t
+            UNION ALL
+            SELECT 5 AS ordre, 'Itinéraires lancés'::text AS metric,
+                COUNT(*)::bigint AS valeur,
+                COUNT(*) FILTER (WHERE {recent})::bigint AS valeur_30j
+            FROM public.route_logs t
+            UNION ALL
+            SELECT 6 AS ordre, 'Commandes'::text AS metric,
+                COUNT(*)::bigint AS valeur,
+                COUNT(*) FILTER (WHERE {recent})::bigint AS valeur_30j
+            FROM public.orders t
+            UNION ALL
+            SELECT 7 AS ordre, 'Paiements réussis'::text AS metric,
+                COUNT(*)::bigint AS valeur,
+                COUNT(*) FILTER (WHERE {recent})::bigint AS valeur_30j
+            FROM public.payments t
+            WHERE t.status = 'success'
+        """.replace(
+            "{recent}",
+            "COALESCE(to_jsonb(t)->>'created_at', to_jsonb(t)->>'installed_at', "
+            "to_jsonb(t)->>'logged_at', to_jsonb(t)->>'searched_at', "
+            "to_jsonb(t)->>'timestamp')::timestamptz >= now() - interval '30 days'",
+        ),
     },
     "admin_audit": {
         "admin",
