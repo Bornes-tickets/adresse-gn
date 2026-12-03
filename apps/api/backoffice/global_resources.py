@@ -687,6 +687,8 @@ RESOURCE_CONFIGS = {
                 NULL::text AS validation_status,
                 NULL::timestamptz AS uninstalled_at,
                 it.notes AS note,
+                NULL::text AS position_check,
+                NULL::integer AS position_check_distance_m,
                 it.updated_at AS activity_at
             FROM public.installation_tasks it
             JOIN public.installation_requests ir
@@ -743,6 +745,8 @@ RESOURCE_CONFIGS = {
                 NULL::text AS validation_status,
                 NULL::timestamptz AS uninstalled_at,
                 pi.note,
+                NULL::text AS position_check,
+                NULL::integer AS position_check_distance_m,
                 pi.created_at AS activity_at
             FROM public.pending_installations pi
             LEFT JOIN public.orders o
@@ -809,6 +813,8 @@ RESOURCE_CONFIGS = {
                 END AS validation_status,
                 i.uninstalled_at,
                 NULL::text AS note,
+                (SELECT a.position_check FROM public.addresses a WHERE a.beacon_id = i.beacon_id LIMIT 1) AS position_check,
+                (SELECT a.position_check_distance_m FROM public.addresses a WHERE a.beacon_id = i.beacon_id LIMIT 1) AS position_check_distance_m,
                 i.installed_at AS activity_at
             FROM public.installations i
             LEFT JOIN public.beacons b

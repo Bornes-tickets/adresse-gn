@@ -38,6 +38,8 @@ import {
 
 import {
   AgentApiError,
+  checkAgentPosition,
+  type AgentPositionCheck,
   completeAgentTask,
   listAgentTasks,
   type AgentCompleteMeasure,
@@ -767,6 +769,13 @@ export function AgentInstallPage() {
   );
 
   const [
+    positionCheck,
+    setPositionCheck,
+  ] = useState<AgentPositionCheck | null>(
+    null,
+  );
+
+  const [
     gpsWatching,
     setGpsWatching,
   ] = useState(
@@ -1152,6 +1161,8 @@ export function AgentInstallPage() {
       [],
     );
 
+    setPositionCheck(null);
+
 
     try {
       const captured:
@@ -1233,6 +1244,25 @@ export function AgentInstallPage() {
       toast.success(
         "3 mesures GPS enregistrées",
       );
+
+
+      // Pré-contrôle indicatif de la position (non bloquant, silencieux en cas d'échec).
+      try {
+        const token = await getAccessToken();
+        if (token && pendingInstallationId) {
+          const check = await checkAgentPosition(
+            pendingInstallationId,
+            token,
+            {
+              lat: mean(captured.map((item) => item.lat)),
+              lng: mean(captured.map((item) => item.lng)),
+            },
+          );
+          setPositionCheck(check);
+        }
+      } catch {
+        setPositionCheck(null);
+      }
     } catch (error) {
       setMeasures(
         [],
@@ -2053,6 +2083,40 @@ export function AgentInstallPage() {
               void captureGps();
             }}
           />
+        ) : null}
+
+        {step === 2 && positionCheck && positionCheck.status !== "unknown" ? (
+          <div
+            role="status"
+            className={
+              positionCheck.status === "ok"
+                ? "rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900"
+                : "rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900"
+            }
+          >
+            <p className="font-semibold">
+              {positionCheck.status === "ok"
+                ? "Position cohérente avec la commune"
+                : positionCheck.status === "near"
+                  ? "Position proche de la limite de la commune"
+                  : "Position éloignée de la commune attendue"}
+            </p>
+            {positionCheck.status !== "ok" ? (
+              <p className="mt-1">
+                {positionCheck.commune_name
+                  ? `Commune attendue : ${positionCheck.commune_name}. `
+                  : ""}
+                {positionCheck.distance_m !== null
+                  ? `Écart d’environ ${
+                      positionCheck.distance_m >= 1000
+                        ? `${(positionCheck.distance_m / 1000).toFixed(1)} km`
+                        : `${positionCheck.distance_m} m`
+                    }. `
+                  : ""}
+                Vérifiez que vous êtes bien devant l’établissement ; vous pouvez refaire la mesure. La pose reste possible : le superviseur sera alerté.
+              </p>
+            ) : null}
+          </div>
         ) : null}
 
 

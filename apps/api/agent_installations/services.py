@@ -7,6 +7,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from .position_check import check_position
 from datetime import datetime
 from decimal import Decimal, ROUND_HALF_UP
 from typing import Any
@@ -1660,6 +1661,30 @@ def complete_agent_installation(
                         )
                     )
 
+                cursor.execute(
+                    "SELECT commune_id FROM public.order_sites WHERE id = %s",
+                    [order_site_id],
+                )
+                _commune_row = cursor.fetchone()
+                position_check = check_position(
+                    cursor,
+                    commune_id=_commune_row[0] if _commune_row else None,
+                    lat=float(average_lat),
+                    lng=float(average_lng),
+                )
+                cursor.execute(
+                    """
+                    UPDATE public.addresses
+                    SET position_check = %s, position_check_distance_m = %s
+                    WHERE id = %s
+                    """,
+                    [
+                        position_check["status"],
+                        position_check["distance_m"],
+                        address_id,
+                    ],
+                )
+
 
                 cursor.execute(
                     """
@@ -2058,6 +2083,9 @@ def complete_agent_installation(
                     str(
                         audit_id
                     ),
+
+                "position_check":
+                    position_check,
 
                 "gps": {
                     "measure_count":

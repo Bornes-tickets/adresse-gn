@@ -368,6 +368,7 @@ export type AgentCompleteResponse = {
     lng: number;
     accuracy_m: number;
   };
+  position_check?: AgentPositionCheck;
 };
 
 
@@ -400,6 +401,39 @@ export function completeAgentTask(
         JSON.stringify(
           payload,
         ),
+    },
+  );
+}
+
+
+export type AgentPositionCheck = {
+  status: "ok" | "near" | "outside" | "unknown";
+  distance_m: number | null;
+  commune_name: string | null;
+  basis: "boundary" | "reference" | "none";
+  message: string;
+};
+
+
+export function checkAgentPosition(
+  pendingInstallationId: string,
+  accessToken: string,
+  position: { lat: number; lng: number },
+  signal?: AbortSignal,
+) {
+  return requestJson<AgentPositionCheck>(
+    `${API_BASE_URL}/api/v1/agent/tasks/${encodeURIComponent(
+      pendingInstallationId,
+    )}/position-check/`,
+    {
+      method: "POST",
+      signal,
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify(position),
     },
   );
 }

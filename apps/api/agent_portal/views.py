@@ -396,3 +396,34 @@ class AgentTaskCompleteView(APIView):
             result,
             status=status.HTTP_200_OK,
         )
+
+
+class AgentPositionCheckView(APIView):
+    """Pré-contrôle indicatif de la position GPS par rapport à la commune de la tâche."""
+
+    permission_classes = [IsAuthenticated, IsActiveFieldAgent]
+
+    def post(self, request, pending_installation_id):
+        from agent_installations.position_check import preview_for_task
+
+        identity = getattr(request, "agent_identity", None)
+        agent_id = identity.get("user_id") if identity else None
+        if not agent_id:
+            return Response(
+                {"detail": "Authentification agent requise.", "code": "AGENT_AUTH_REQUIRED"},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+        try:
+            lat = float(request.data.get("lat"))
+            lng = float(request.data.get("lng"))
+        except (TypeError, ValueError):
+            return Response({"detail": "Coordonnées invalides.", "code": "INVALID_COORDINATES"}, status=status.HTTP_400_BAD_REQUEST)
+        if not (-90 <= lat <= 90 and -180 <= lng <= 180):
+            return Response({"detail": "Coordonnées invalides.", "code": "INVALID_COORDINATES"}, status=status.HTTP_400_BAD_REQUEST)
+
+        result = preview_for_task(
+            pending_installation_id=str(pending_installation_id), agent_id=str(agent_id), lat=lat, lng=lng
+        )
+        if result is None:
+            return Response({"detail": "Intervention terrain introuvable.", "code": "NOT_FOUND"}, status=status.HTTP_404_NOT_FOUND)
+        return Response(result)

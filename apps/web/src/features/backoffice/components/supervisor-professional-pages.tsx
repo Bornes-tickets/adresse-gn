@@ -35,6 +35,7 @@ import {
   type BackofficeActionDefinition,
   getBackofficeActionCatalog,
   listBackofficeResource,
+  publishPhysicalAddress,
 } from "../api";
 
 import {
@@ -2105,6 +2106,15 @@ export function SupervisorInstallationsQcPage() {
       "supervisor_installations",
     );
 
+  const publications =
+    useSupervisorResource(
+      "supervisor_publications",
+    );
+
+  const [publishingId, setPublishingId] = useState<string | null>(null);
+  const [publishError, setPublishError] = useState("");
+  const [publishNotice, setPublishNotice] = useState("");
+
   const actionCatalog =
     useSupervisorActions(
       "supervisor_installations",
@@ -2180,7 +2190,33 @@ export function SupervisorInstallationsQcPage() {
 
   function refreshAll() {
     resource.refresh();
+    publications.refresh();
     actionCatalog.refresh();
+  }
+
+  async function publishAddress(pendingInstallationId: string) {
+    if (publishingId) return;
+    if (!window.confirm("Publier cette adresse vérifiée dans la recherche publique ?")) return;
+
+    setPublishingId(pendingInstallationId);
+    setPublishError("");
+    setPublishNotice("");
+
+    try {
+      const token = await getAccessToken();
+      if (!token) throw new Error("Session expirée.");
+
+      const result = await publishPhysicalAddress(token, pendingInstallationId);
+      if (result.status !== "published") {
+        throw new Error("La publication n'a pas été confirmée par le serveur.");
+      }
+      setPublishNotice("Adresse publiée. Vérifiez ensuite sa recherche publique.");
+      refreshAll();
+    } catch (error) {
+      setPublishError(error instanceof Error ? error.message : "Publication impossible.");
+    } finally {
+      setPublishingId(null);
+    }
   }
 
 
@@ -2393,6 +2429,29 @@ export function SupervisorInstallationsQcPage() {
 
                           <div>
                             <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
+                              Position / commune
+                            </p>
+                            {(() => {
+                              const check = asString(row.position_check);
+                              const distance = Number(asString(row.position_check_distance_m));
+                              const gap = Number.isFinite(distance) && distance > 0
+                                ? ` · écart ${distance >= 1000 ? `${(distance / 1000).toFixed(1)} km` : `${distance} m`}`
+                                : "";
+                              if (check === "ok") {
+                                return <p className="mt-1 text-sm font-semibold text-emerald-700">Cohérente</p>;
+                              }
+                              if (check === "near") {
+                                return <p className="mt-1 text-sm font-semibold text-amber-700">Proche de la limite{gap}</p>;
+                              }
+                              if (check === "outside") {
+                                return <p className="mt-1 text-sm font-semibold text-red-700">Hors commune{gap} — à vérifier</p>;
+                              }
+                              return <p className="mt-1 text-sm font-semibold text-slate-500">Non contrôlée</p>;
+                            })()}
+                          </div>
+
+                          <div>
+                            <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
                               Preuve
                             </p>
                             {asString(
@@ -2495,6 +2554,70 @@ export function SupervisorInstallationsQcPage() {
           <EmptyState
             title="Aucune installation V1 à contrôler"
             description="Les installations de la nouvelle codification apparaîtront ici après exécution terrain."
+          />
+        )}
+      </SectionCard>
+
+      <SectionCard
+        title="Publication des adresses V1"
+        description="Après validation de la pose : publication explicite des adresses vérifiées."
+        icon={ShieldCheck}
+        actions={<RefreshButton onClick={refreshAll} />}
+      >
+        {publishError ? (
+          <p role="alert" className="mb-3 text-sm font-semibold text-red-700">{publishError}</p>
+        ) : null}
+        {publishNotice ? (
+          <p role="status" className="mb-3 text-sm font-semibold text-emerald-700">{publishNotice}</p>
+        ) : null}
+        {publications.loading ? (
+          <LoadingState label="Chargement des adresses à publier…" />
+        ) : publications.error ? (
+          <ErrorState
+            title="Publications indisponibles"
+            description={publications.error}
+            onRetry={refreshAll}
+          />
+        ) : publications.items.length ? (
+          <div className="grid gap-3">
+            {publications.items.map((row) => {
+              const pendingId = asString(row.id);
+              const isPublished = asString(row.visibility) === "public";
+              return (
+                <article key={pendingId} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4">
+                  <div>
+                    <p className="font-semibold text-slate-900">
+                      {formatV1PublicNumber(row.public_number)}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Commande : {asString(row.order_ref) || "—"}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-600">
+                      {isPublished ? "Adresse publiée" : "Installation validée · adresse privée"}
+                    </p>
+                  </div>
+                  {isPublished ? (
+                    <span className="rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-700">
+                      Publiée
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={Boolean(publishingId)}
+                      onClick={() => void publishAddress(pendingId)}
+                      className="rounded-xl bg-violet-700 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {publishingId === pendingId ? "Publication…" : "Publier l’adresse"}
+                    </button>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        ) : (
+          <EmptyState
+            title="Aucune adresse V1 validée à publier"
+            description="Les demandes terminées et vérifiées apparaîtront ici."
           />
         )}
       </SectionCard>
