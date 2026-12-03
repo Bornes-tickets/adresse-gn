@@ -30,49 +30,8 @@ RESOURCE_ROLES = {
         "super_admin",
     },
     "admin_analytics": {
-        "order_by": "ordre ASC",
-        "sql": """
-            SELECT 1 AS ordre, 'Adresses enregistrées'::text AS metric,
-                COUNT(*)::bigint AS valeur,
-                COUNT(*) FILTER (WHERE {recent})::bigint AS valeur_30j
-            FROM public.addresses t
-            UNION ALL
-            SELECT 2 AS ordre, 'Balises créées'::text AS metric,
-                COUNT(*)::bigint AS valeur,
-                COUNT(*) FILTER (WHERE {recent})::bigint AS valeur_30j
-            FROM public.beacons t
-            UNION ALL
-            SELECT 3 AS ordre, 'Installations réalisées'::text AS metric,
-                COUNT(*)::bigint AS valeur,
-                COUNT(*) FILTER (WHERE {recent})::bigint AS valeur_30j
-            FROM public.installations t
-            UNION ALL
-            SELECT 4 AS ordre, 'Recherches effectuées'::text AS metric,
-                COUNT(*)::bigint AS valeur,
-                COUNT(*) FILTER (WHERE {recent})::bigint AS valeur_30j
-            FROM public.search_logs t
-            UNION ALL
-            SELECT 5 AS ordre, 'Itinéraires lancés'::text AS metric,
-                COUNT(*)::bigint AS valeur,
-                COUNT(*) FILTER (WHERE {recent})::bigint AS valeur_30j
-            FROM public.route_logs t
-            UNION ALL
-            SELECT 6 AS ordre, 'Commandes'::text AS metric,
-                COUNT(*)::bigint AS valeur,
-                COUNT(*) FILTER (WHERE {recent})::bigint AS valeur_30j
-            FROM public.orders t
-            UNION ALL
-            SELECT 7 AS ordre, 'Paiements réussis'::text AS metric,
-                COUNT(*)::bigint AS valeur,
-                COUNT(*) FILTER (WHERE {recent})::bigint AS valeur_30j
-            FROM public.payments t
-            WHERE t.status = 'success'
-        """.replace(
-            "{recent}",
-            "COALESCE(to_jsonb(t)->>'created_at', to_jsonb(t)->>'installed_at', "
-            "to_jsonb(t)->>'logged_at', to_jsonb(t)->>'searched_at', "
-            "to_jsonb(t)->>'timestamp')::timestamptz >= now() - interval '30 days'",
-        ),
+        "admin",
+        "super_admin",
     },
     "admin_audit": {
         "admin",
@@ -374,34 +333,45 @@ RESOURCE_CONFIGS = {
         "sql": """
             SELECT 1 AS ordre, 'Adresses enregistrées'::text AS metric,
                 COUNT(*)::bigint AS valeur,
-                COUNT(*) FILTER (WHERE created_at >= now() - interval '30 days')::bigint AS valeur_30j
-            FROM public.addresses
+                COUNT(*) FILTER (WHERE {recent})::bigint AS valeur_30j
+            FROM public.addresses t
             UNION ALL
-            SELECT 2, 'Balises créées', COUNT(*)::bigint,
-                COUNT(*) FILTER (WHERE created_at >= now() - interval '30 days')::bigint
-            FROM public.beacons
+            SELECT 2 AS ordre, 'Balises créées'::text AS metric,
+                COUNT(*)::bigint AS valeur,
+                COUNT(*) FILTER (WHERE {recent})::bigint AS valeur_30j
+            FROM public.beacons t
             UNION ALL
-            SELECT 3, 'Installations réalisées', COUNT(*)::bigint,
-                COUNT(*) FILTER (WHERE created_at >= now() - interval '30 days')::bigint
-            FROM public.installations
+            SELECT 3 AS ordre, 'Installations réalisées'::text AS metric,
+                COUNT(*)::bigint AS valeur,
+                COUNT(*) FILTER (WHERE {recent})::bigint AS valeur_30j
+            FROM public.installations t
             UNION ALL
-            SELECT 4, 'Recherches effectuées', COUNT(*)::bigint,
-                COUNT(*) FILTER (WHERE created_at >= now() - interval '30 days')::bigint
-            FROM public.search_logs
+            SELECT 4 AS ordre, 'Recherches effectuées'::text AS metric,
+                COUNT(*)::bigint AS valeur,
+                COUNT(*) FILTER (WHERE {recent})::bigint AS valeur_30j
+            FROM public.search_logs t
             UNION ALL
-            SELECT 5, 'Itinéraires lancés', COUNT(*)::bigint,
-                COUNT(*) FILTER (WHERE created_at >= now() - interval '30 days')::bigint
-            FROM public.route_logs
+            SELECT 5 AS ordre, 'Itinéraires lancés'::text AS metric,
+                COUNT(*)::bigint AS valeur,
+                COUNT(*) FILTER (WHERE {recent})::bigint AS valeur_30j
+            FROM public.route_logs t
             UNION ALL
-            SELECT 6, 'Commandes', COUNT(*)::bigint,
-                COUNT(*) FILTER (WHERE created_at >= now() - interval '30 days')::bigint
-            FROM public.orders
+            SELECT 6 AS ordre, 'Commandes'::text AS metric,
+                COUNT(*)::bigint AS valeur,
+                COUNT(*) FILTER (WHERE {recent})::bigint AS valeur_30j
+            FROM public.orders t
             UNION ALL
-            SELECT 7, 'Paiements réussis', COUNT(*)::bigint,
-                COUNT(*) FILTER (WHERE created_at >= now() - interval '30 days')::bigint
-            FROM public.payments
-            WHERE status = 'success'
-        """,
+            SELECT 7 AS ordre, 'Paiements réussis'::text AS metric,
+                COUNT(*)::bigint AS valeur,
+                COUNT(*) FILTER (WHERE {recent})::bigint AS valeur_30j
+            FROM public.payments t
+            WHERE t.status = 'success'
+        """.replace(
+            "{recent}",
+            "COALESCE(to_jsonb(t)->>'created_at', to_jsonb(t)->>'installed_at', "
+            "to_jsonb(t)->>'logged_at', to_jsonb(t)->>'searched_at', "
+            "to_jsonb(t)->>'timestamp')::timestamptz >= now() - interval '30 days'",
+        ),
     },
     "admin_audit": {
         "order_by": (
