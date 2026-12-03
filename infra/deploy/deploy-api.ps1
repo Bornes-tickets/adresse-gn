@@ -1,4 +1,4 @@
-<#
+﻿<#
  Déploie l'API Django en production à partir de ce qui est COMMITÉ dans Git.
  Usage (depuis n'importe où dans le dépôt) :
      .\infra\deploy\deploy-api.ps1
