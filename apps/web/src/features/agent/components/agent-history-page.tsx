@@ -1,5 +1,7 @@
 "use client";
 
+import { AgentStatsStrip } from "@/features/agent/components/agent-stats-strip";
+
 import {
   AlertTriangle,
   CheckCircle2,
@@ -541,6 +543,11 @@ export function AgentHistoryPage() {
             />
           </button>
         </div>
+
+
+        {!loading && items.length > 0 ? (
+          <AgentStatsStrip items={items} />
+        ) : null}
 
 
         {loading ? (
