@@ -8,15 +8,15 @@ import {
 
 
 export const metadata: Metadata = {
-  title: "CMS — Adresse GN",
+  title: "Contenu du site — Adresse GN",
 };
 
 
 export default function Page() {
   return (
     <ResourcePage
-      title="CMS"
-      subtitle="Vue d’ensemble des contenus éditoriaux et commerciaux."
+      title="Contenu du site"
+      subtitle="Articles, FAQ, pages, tarifs et traductions affichés sur le site public."
       resource="cms_overview"
     />
   );

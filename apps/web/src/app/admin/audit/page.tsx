@@ -8,15 +8,15 @@ import {
 
 
 export const metadata: Metadata = {
-  title: "Audit — Adresse GN",
+  title: "Journal d’activité — Adresse GN",
 };
 
 
 export default function Page() {
   return (
     <ResourcePage
-      title="Audit"
-      subtitle="Journal d’audit global des opérations Adresse GN."
+      title="Journal d’activité"
+      subtitle="Qui a fait quoi, et quand, sur l’ensemble de la plateforme."
       resource="admin_audit"
     />
   );

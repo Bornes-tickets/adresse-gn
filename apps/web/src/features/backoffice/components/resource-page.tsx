@@ -52,6 +52,54 @@ import {
 } from "./resource-actions";
 
 
+const ACTION_LABELS: Record<string, string> = {
+  create: "Création", insert: "Création", update: "Modification", delete: "Suppression",
+  login: "Connexion", logout: "Déconnexion", approve: "Approbation", reject: "Refus",
+  deactivate: "Désactivation", reactivate: "Réactivation", set_role: "Changement de rôle",
+  generate_batch: "Génération de balises", cancel: "Annulation", validate: "Validation",
+  assign: "Affectation", install: "Pose", upload: "Dépôt de document",
+};
+
+const ENTITY_LABELS: Record<string, string> = {
+  beacons: "Balise", beacon: "Balise", orders: "Commande", order: "Commande",
+  addresses: "Adresse", address: "Adresse", installations: "Installation",
+  installation: "Installation", profiles: "Utilisateur", profile: "Utilisateur",
+  agents: "Agent", agent: "Agent", lots: "Lot", lot: "Lot", payments: "Paiement",
+  payment: "Paiement", communes: "Commune", zones: "Zone", subscriptions: "Abonnement",
+  pending_installations: "Installation en attente", pending_installation_docs: "Justificatif",
+  purchase_orders: "Commande fournisseur", suppliers: "Fournisseur", claims: "Réclamation",
+  reports: "Signalement",
+};
+
+
+function humanizeKey(value: string) {
+  const text = value.replace(/[._]/g, " ").trim();
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : value;
+}
+
+
+function labelForKey(key: string, value: string): string | null {
+  if (key === "action") {
+    return ACTION_LABELS[value] ?? humanizeKey(value);
+  }
+
+  if (key === "entity") {
+    return ENTITY_LABELS[value] ?? humanizeKey(value);
+  }
+
+  return null;
+}
+
+
+function formatBytes(value: number) {
+  if (value >= 1024 * 1024) {
+    return `${(value / (1024 * 1024)).toFixed(1).replace(".", ",")} Mo`;
+  }
+
+  return `${Math.max(1, Math.round(value / 1024))} Ko`;
+}
+
+
 const PAGE_SIZES = [25, 50, 100];
 
 const fr = new Intl.NumberFormat("fr-FR");
@@ -96,6 +144,18 @@ function plainText(key: string, value: unknown): string {
 
   if (typeof value === "boolean") {
     return value ? "Oui" : "Non";
+  }
+
+  if (typeof value === "string") {
+    const known = labelForKey(key, value);
+
+    if (known) {
+      return known;
+    }
+  }
+
+  if (typeof value === "number" && key === "size_bytes") {
+    return formatBytes(value);
   }
 
   if (typeof value === "number") {
@@ -161,6 +221,18 @@ function Cell({ column, value }: { column: BackofficeResourceColumn; value: unkn
 
   if (value === null || value === undefined || value === "") {
     return <span className="text-slate-300">—</span>;
+  }
+
+  if (typeof value === "string") {
+    const known = labelForKey(key, value);
+
+    if (known) {
+      return <span className="font-medium text-slate-800">{known}</span>;
+    }
+  }
+
+  if (key === "size_bytes" && typeof value === "number") {
+    return <span className="whitespace-nowrap">{formatBytes(value)}</span>;
   }
 
   if (isStatusKey(key) && typeof value === "string") {

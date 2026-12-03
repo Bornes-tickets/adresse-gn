@@ -13,8 +13,29 @@ from .action_common import (
 from .action_common import pending_generic_installation_task_options
 
 
+OPTION_LABELS_FR = {
+    "new": "Nouveau", "in_review": "En examen", "resolved": "Résolu",
+    "rejected": "Refusé", "open": "Ouvert", "closed": "Clôturé",
+    "pending": "En attente", "approved": "Approuvé", "in_progress": "En cours",
+    "completed": "Terminé", "cancelled": "Annulé", "draft": "Brouillon",
+    "published": "Publié", "archived": "Archivé", "paid": "Payé",
+    "unpaid": "Non payé", "partial": "Partiel", "ordered": "Commandé",
+    "in_production": "En fabrication", "shipped": "Expédié",
+    "received": "Reçu", "delivered": "Livré", "generated": "Numéro réservé",
+    "available": "En stock", "assigned": "Attribué", "planned": "Pose planifiée",
+    "installed": "Posé", "active": "En service", "suspended": "Suspendu",
+    "email": "E-mail", "phone": "Téléphone", "document": "Document",
+    "in_person": "En personne", "other": "Autre",
+}
+
+
 def opt(value: str, label: str | None = None) -> dict[str, str]:
-    return {"value": value, "label": label or value}
+    return {
+        "value": value,
+        "label": label or OPTION_LABELS_FR.get(
+            value, value.replace("_", " ").capitalize()
+        ),
+    }
 
 
 def field(
@@ -81,11 +102,11 @@ ROLE_OPTIONS = [
     opt("user", "Utilisateur"),
     opt("agent", "Agent"),
     opt("support", "Support"),
-    opt("sales", "Sales"),
-    opt("ops", "Ops"),
-    opt("supervisor", "Supervisor"),
-    opt("admin", "Admin"),
-    opt("super_admin", "Super Admin"),
+    opt("sales", "Commercial"),
+    opt("ops", "Opérations"),
+    opt("supervisor", "Superviseur"),
+    opt("admin", "Administrateur"),
+    opt("super_admin", "Super administrateur"),
 ]
 REPORT_STATUS_OPTIONS = [opt(x) for x in ["new", "in_review", "resolved", "rejected"]]
 LOT_STATUS_OPTIONS = [
@@ -111,11 +132,11 @@ ACTION_DEFINITIONS: dict[str, list[dict[str, Any]]] = {
                     options=[
                         opt("user", "Utilisateur"),
                         opt("support", "Support"),
-                        opt("sales", "Sales"),
-                        opt("ops", "Ops"),
-                        opt("supervisor", "Supervisor"),
-                        opt("admin", "Admin"),
-                        opt("super_admin", "Super Admin"),
+                        opt("sales", "Commercial"),
+                        opt("ops", "Opérations"),
+                        opt("supervisor", "Superviseur"),
+                        opt("admin", "Administrateur"),
+                        opt("super_admin", "Super administrateur"),
                     ],
                 ),
                 field(
@@ -123,7 +144,7 @@ ACTION_DEFINITIONS: dict[str, list[dict[str, Any]]] = {
                     "Mot de passe temporaire",
                     "password",
                     required=True,
-                    help_text="Minimum 8 caractères. Le mot de passe n’est jamais renvoyé par l’API.",
+                    help_text="Minimum 8 caractères. À communiquer à la personne, qui pourra le changer.",
                 ),
             ],
         ),
@@ -166,8 +187,8 @@ ACTION_DEFINITIONS: dict[str, list[dict[str, Any]]] = {
                 field("email", "Email", required=True),
                 field("full_name", "Nom complet", required=True),
                 field("phone", "Téléphone"),
-                field("badge_number", "Badge", required=True),
-                field("zone_id", "Commune / zone", "select", source="communes"),
+                field("badge_number", "Numéro de badge", required=True),
+                field("zone_id", "Commune d’affectation", "select", source="communes"),
                 field(
                     "temporary_password",
                     "Mot de passe temporaire",
@@ -180,10 +201,10 @@ ACTION_DEFINITIONS: dict[str, list[dict[str, Any]]] = {
         action(
             "update", "Modifier l’agent", "row", ADMIN,
             [
-                field("badge_number", "Badge", required=True, default_from="badge_number"),
+                field("badge_number", "Numéro de badge", required=True, default_from="badge_number"),
                 field("full_name", "Nom complet", required=True, default_from="full_name"),
                 field("phone", "Téléphone", default_from="phone"),
-                field("zone_id", "Commune / zone", "select", source="communes", default_from="zone_id"),
+                field("zone_id", "Commune d’affectation", "select", source="communes", default_from="zone_id"),
                 field("active", "Actif", "boolean", default_from="active"),
             ],
         )
@@ -283,9 +304,9 @@ ACTION_DEFINITIONS: dict[str, list[dict[str, Any]]] = {
                 field("_level", "Niveau", "hidden", required=True, default_from="niveau"),
                 field("name", "Nom", required=True, default_from="name"),
                 field("code", "Code", default_from="code"),
-                field("stat_code", "Code statistique", default_from="stat_code"),
+                field("stat_code", "Code officiel", default_from="stat_code"),
                 field("administrative_type", "Type administratif", default_from="administrative_type"),
-                field("geojson", "GeoJSON", "json", default_from="geojson"),
+                field("geojson", "Contour géographique (avancé)", "json", default_from="geojson"),
                 field("is_active", "Actif", "boolean", default_from="is_active"),
             ],
         ),
@@ -293,7 +314,7 @@ ACTION_DEFINITIONS: dict[str, list[dict[str, Any]]] = {
             "deactivate", "Désactiver la zone", "row", ADMIN,
             [field("_level", "Niveau", "hidden", required=True, default_from="niveau")],
             variant="danger",
-            confirm="Désactiver cette zone sans suppression physique ?",
+            confirm="Désactiver cette zone ? Elle ne sera pas supprimée et pourra être réactivée.",
         ),
     ],
     "admin_justificatifs": [

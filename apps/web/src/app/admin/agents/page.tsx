@@ -16,7 +16,7 @@ export default function Page() {
   return (
     <ResourcePage
       title="Agents"
-      subtitle="Agents terrain, badges, zones et activité d’installation."
+      subtitle="Agents terrain : badge, commune d’affectation et nombre de poses réalisées."
       resource="admin_agents"
     />
   );

@@ -16,7 +16,7 @@ export default function Page() {
   return (
     <ResourcePage
       title="Zones"
-      subtitle="Régions, préfectures, communes, districts et secteurs du référentiel national."
+      subtitle="Régions, préfectures, communes et quartiers où Adresse GN opère."
       resource="admin_zones"
     />
   );

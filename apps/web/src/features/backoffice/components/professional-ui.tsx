@@ -270,6 +270,20 @@ const STATUS_PRESENTATION: Record<
   near: { label: "Proche de la limite", className: "border-amber-200 bg-amber-50 text-amber-700" },
   outside: { label: "Hors commune", className: "border-rose-200 bg-rose-50 text-rose-700" },
   unknown: { label: "Non contrôlée", className: "border-slate-200 bg-slate-100 text-slate-600" },
+  user: { label: "Utilisateur", className: "border-slate-200 bg-slate-100 text-slate-700" },
+  agent: { label: "Agent terrain", className: "border-teal-200 bg-teal-50 text-teal-700" },
+  support: { label: "Support", className: "border-sky-200 bg-sky-50 text-sky-700" },
+  sales: { label: "Commercial", className: "border-violet-200 bg-violet-50 text-violet-700" },
+  ops: { label: "Opérations", className: "border-indigo-200 bg-indigo-50 text-indigo-700" },
+  supervisor: { label: "Superviseur", className: "border-blue-200 bg-blue-50 text-blue-700" },
+  admin: { label: "Administrateur", className: "border-amber-200 bg-amber-50 text-amber-800" },
+  super_admin: { label: "Super administrateur", className: "border-rose-200 bg-rose-50 text-rose-700" },
+  deactivated: { label: "Désactivé", className: "border-slate-200 bg-slate-100 text-slate-600" },
+  region: { label: "Région", className: "border-slate-200 bg-slate-100 text-slate-700" },
+  prefecture: { label: "Préfecture", className: "border-slate-200 bg-slate-100 text-slate-700" },
+  commune: { label: "Commune", className: "border-slate-200 bg-slate-100 text-slate-700" },
+  district: { label: "Quartier", className: "border-slate-200 bg-slate-100 text-slate-700" },
+  sector: { label: "Secteur", className: "border-slate-200 bg-slate-100 text-slate-700" },
 };
 
 

@@ -329,53 +329,35 @@ RESOURCE_CONFIGS = {
         """,
     },
     "admin_analytics": {
-        "order_by": "metric ASC",
+        "order_by": "ordre ASC",
         "sql": """
-            SELECT
-                'adresses'::text AS metric,
-                COUNT(*)::bigint AS valeur
+            SELECT 1 AS ordre, 'Adresses enregistrées'::text AS metric,
+                COUNT(*)::bigint AS valeur,
+                COUNT(*) FILTER (WHERE created_at >= now() - interval '30 days')::bigint AS valeur_30j
             FROM public.addresses
-
             UNION ALL
-
-            SELECT
-                'balises',
-                COUNT(*)::bigint
+            SELECT 2, 'Balises créées', COUNT(*)::bigint,
+                COUNT(*) FILTER (WHERE created_at >= now() - interval '30 days')::bigint
             FROM public.beacons
-
             UNION ALL
-
-            SELECT
-                'installations',
-                COUNT(*)::bigint
+            SELECT 3, 'Installations réalisées', COUNT(*)::bigint,
+                COUNT(*) FILTER (WHERE created_at >= now() - interval '30 days')::bigint
             FROM public.installations
-
             UNION ALL
-
-            SELECT
-                'recherches',
-                COUNT(*)::bigint
+            SELECT 4, 'Recherches effectuées', COUNT(*)::bigint,
+                COUNT(*) FILTER (WHERE created_at >= now() - interval '30 days')::bigint
             FROM public.search_logs
-
             UNION ALL
-
-            SELECT
-                'itinéraires lancés',
-                COUNT(*)::bigint
+            SELECT 5, 'Itinéraires lancés', COUNT(*)::bigint,
+                COUNT(*) FILTER (WHERE created_at >= now() - interval '30 days')::bigint
             FROM public.route_logs
-
             UNION ALL
-
-            SELECT
-                'commandes',
-                COUNT(*)::bigint
+            SELECT 6, 'Commandes', COUNT(*)::bigint,
+                COUNT(*) FILTER (WHERE created_at >= now() - interval '30 days')::bigint
             FROM public.orders
-
             UNION ALL
-
-            SELECT
-                'paiements réussis',
-                COUNT(*)::bigint
+            SELECT 7, 'Paiements réussis', COUNT(*)::bigint,
+                COUNT(*) FILTER (WHERE created_at >= now() - interval '30 days')::bigint
             FROM public.payments
             WHERE status = 'success'
         """,
@@ -1707,6 +1689,23 @@ COLUMN_LABELS = {
     "poses_30_jours": "Poses (30 jours)",
     "precision_moyenne_m": "Précision moyenne (30 j)",
     "positions_hors_commune": "Hors commune",
+    "action": "Action",
+    "entity": "Élément concerné",
+    "before": "Avant",
+    "after": "Après",
+    "account_status": "État du compte",
+    "deactivated_at": "Désactivé le",
+    "is_active": "Actif",
+    "badge_number": "Badge",
+    "hired_at": "Embauché le",
+    "kind": "Type",
+    "label": "Libellé",
+    "mime_type": "Format",
+    "size_bytes": "Taille",
+    "review_note": "Note de revue",
+    "reviewed_at": "Revu le",
+    "valeur_30j": "30 derniers jours",
+    "installation_status": "État de l’installation",
 }
 
 
@@ -1730,6 +1729,7 @@ def _column_hidden(
         key == "id"
         or key.endswith("_id")
         or key == "record_kind"
+        or key in {"session_valid_after", "storage_path", "ordre"}
     )
 
 

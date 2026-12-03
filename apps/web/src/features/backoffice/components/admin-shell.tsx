@@ -71,12 +71,12 @@ const ADMIN_NAV:
       label: "Pilotage",
       items: [
         { href: "/admin", label: "Tableau de bord" },
-        { href: "/admin/analytics", label: "Analytics" },
-        { href: "/admin/audit", label: "Audit" },
+        { href: "/admin/analytics", label: "Statistiques" },
+        { href: "/admin/audit", label: "Journal d’activité" },
       ],
     },
     {
-      label: "Référentiel",
+      label: "Gestion",
       items: [
         { href: "/admin/balises", label: "Balises" },
         { href: "/admin/adresses", label: "Adresses" },
@@ -86,11 +86,11 @@ const ADMIN_NAV:
       ],
     },
     {
-      label: "Opérations",
+      label: "Suivi des opérations",
       items: [
-        { href: "/supervisor/installations", label: "Installations / QC" },
+        { href: "/supervisor/installations", label: "Installations à contrôler" },
         { href: "/admin/justificatifs", label: "Justificatifs" },
-        { href: "/ops/commandes-fournisseurs", label: "Lots & fournisseurs" },
+        { href: "/ops/commandes-fournisseurs", label: "Commandes fournisseurs" },
         { href: "/support/signalements", label: "Signalements" },
         { href: "/support/reclamations", label: "Réclamations" },
         { href: "/sales/paiements", label: "Paiements" },
@@ -98,7 +98,7 @@ const ADMIN_NAV:
       ],
     },
     {
-      label: "CMS",
+      label: "Contenu du site",
       items: [
         { href: "/admin/cms", label: "Vue d’ensemble" },
         { href: "/admin/cms/blog", label: "Blog" },

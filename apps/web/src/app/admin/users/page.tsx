@@ -16,7 +16,7 @@ export default function Page() {
   return (
     <ResourcePage
       title="Utilisateurs"
-      subtitle="Comptes, rôles métier et états d’accès Adresse GN."
+      subtitle="Comptes de l’équipe et des clients : rôle, état d’accès, création et désactivation."
       resource="admin_users"
     />
   );

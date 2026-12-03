@@ -16,7 +16,7 @@ export default function Page() {
   return (
     <ResourcePage
       title="Justificatifs"
-      subtitle="Documents associés aux installations physiques et états de revue."
+      subtitle="Photos, reçus et attestations déposés pour les installations, avec leur état de vérification."
       resource="admin_justificatifs"
     />
   );
