@@ -76,3 +76,8 @@ __pycache__/
 *.pyc
 Claude outputs/
 dist/
+
+# Sauvegardes de base de données (données sensibles, jamais commitées)
+*.dump
+*.dump.sha256
+*.sql.gz
