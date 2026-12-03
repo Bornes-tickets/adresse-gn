@@ -33,7 +33,8 @@ function metricValue(
   value: number,
   format:
     | "number"
-    | "gnf",
+    | "gnf"
+    | "percent",
 ): string {
   const formatted =
     new Intl.NumberFormat(
@@ -41,6 +42,10 @@ function metricValue(
     ).format(
       value,
     );
+
+  if (format === "percent") {
+    return `${formatted} %`;
+  }
 
   return format
     === "gnf"

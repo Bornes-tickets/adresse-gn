@@ -7,9 +7,16 @@ import {
 
 import {
   Activity,
+  ArrowRight,
   CircleAlert,
   Gauge,
 } from "lucide-react";
+
+import Link from "next/link";
+
+import {
+  StatusBadge,
+} from "./professional-ui";
 
 import {
   getAccessToken,
@@ -24,8 +31,14 @@ import {
 
 function formatValue(
   value: number,
-  format: "number" | "gnf",
+  format: "number" | "gnf" | "percent",
 ) {
+  if (format === "percent") {
+    return `${new Intl.NumberFormat(
+      "fr-FR",
+    ).format(value)} %`;
+  }
+
   if (format === "gnf") {
     return `${new Intl.NumberFormat(
       "fr-FR",
@@ -222,6 +235,68 @@ export function RoleDashboardPage({
         )}
       </section>
 
+      {(data.sections ?? []).length > 0 ? (
+        <section className="grid gap-4 lg:grid-cols-2">
+          {(data.sections ?? []).map((section) => (
+            <article key={section.key} className="rounded-2xl border bg-white shadow-sm">
+              <div className="flex items-start justify-between gap-3 border-b px-5 py-4">
+                <div>
+                  <h2 className="font-semibold text-slate-950">
+                    {section.title}
+                    {typeof section.total === "number" && section.total > 0 ? (
+                      <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">
+                        {section.total}
+                      </span>
+                    ) : null}
+                  </h2>
+
+                  {section.description ? (
+                    <p className="mt-1 text-xs text-slate-500">{section.description}</p>
+                  ) : null}
+                </div>
+
+                {section.href ? (
+                  <Link
+                    href={section.href}
+                    className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-sky-700 hover:underline"
+                  >
+                    Tout voir
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                ) : null}
+              </div>
+
+              {section.items.length > 0 ? (
+                <ul className="divide-y">
+                  {section.items.map((item) => (
+                    <li key={item.id} className="flex items-start justify-between gap-3 px-5 py-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-slate-950">{item.primary}</p>
+                        <p className="mt-0.5 truncate text-xs text-slate-500">{item.secondary || "—"}</p>
+                      </div>
+
+                      <div className="shrink-0 text-right">
+                        {item.amount_gnf ? (
+                          <p className="text-sm font-semibold text-slate-900">
+                            {new Intl.NumberFormat("fr-FR").format(item.amount_gnf)} GNF
+                          </p>
+                        ) : null}
+
+                        {item.detail ? <p className="mt-0.5 text-xs text-amber-700">{item.detail}</p> : null}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="px-5 py-10 text-center text-sm text-slate-500">
+                  {section.empty ?? "Rien à signaler."}
+                </p>
+              )}
+            </article>
+          ))}
+        </section>
+      ) : null}
+
       <section className="rounded-2xl border bg-white shadow-sm">
         <div className="flex items-center gap-2 border-b px-5 py-4">
           <Activity className="h-4 w-4 text-slate-400" />
@@ -251,9 +326,11 @@ export function RoleDashboardPage({
                       </div>
 
                       <div className="text-left sm:text-right">
-                        <p className="text-xs font-medium text-slate-700">
-                          {item.status || "—"}
-                        </p>
+                        {item.status ? (
+                          <StatusBadge status={item.status} />
+                        ) : (
+                          <p className="text-xs font-medium text-slate-700">—</p>
+                        )}
 
                         <p className="mt-1 text-xs text-slate-400">
                           {formatDate(

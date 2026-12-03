@@ -700,34 +700,142 @@ def _sales_dashboard() -> dict:
             for row in cursor.fetchall()
         ]
 
+    with connection.cursor() as cursor:
+        revenue_30d = _scalar(
+            cursor,
+            """
+            SELECT COALESCE(SUM(amount_gnf), 0)
+            FROM public.payments
+            WHERE status = 'success'
+              AND created_at >= now() - interval '30 days'
+            """,
+        )
+
+        cursor.execute(
+            """
+            SELECT
+                COUNT(*) FILTER (WHERE status = 'paid'),
+                COUNT(*) FILTER (WHERE status <> 'cancelled')
+            FROM public.orders
+            WHERE created_at >= now() - interval '30 days'
+            """
+        )
+        paid_30d, total_30d = cursor.fetchone()
+        payment_rate = (
+            round(100 * paid_30d / total_30d)
+            if total_30d
+            else 0
+        )
+
+        cursor.execute(
+            """
+            SELECT
+                id,
+                order_ref,
+                COALESCE(full_name, email, 'Client'),
+                phone,
+                amount_gnf,
+                created_at
+            FROM public.orders
+            WHERE status = 'pending'
+              AND created_at < now() - interval '48 hours'
+            ORDER BY created_at ASC
+            LIMIT 200
+            """
+        )
+        followup_rows = cursor.fetchall()
+
+        cursor.execute(
+            """
+            SELECT
+                s.id,
+                s.plan_code,
+                COALESCE(p.full_name, au.email, 'Client'),
+                p.phone,
+                s.price_gnf,
+                s.end_date
+            FROM public.subscriptions s
+            LEFT JOIN public.profiles p
+                ON p.id = s.customer_id
+            LEFT JOIN auth.users au
+                ON au.id = s.customer_id
+            WHERE s.status = 'active'
+              AND s.end_date IS NOT NULL
+              AND s.end_date >= now()::date
+              AND s.end_date <= (now() + interval '30 days')::date
+            ORDER BY s.end_date ASC
+            LIMIT 200
+            """
+        )
+        renewal_rows = cursor.fetchall()
+
+    now = timezone.now()
+
+    def _contact(name, phone):
+        return f"{name} · {phone}" if phone else name
+
+    followup_items = [
+        {
+            "id": str(row[0]),
+            "primary": row[1],
+            "secondary": _contact(row[2], row[3]),
+            "detail": (
+                f"{max(1, (now - row[5]).days)} jour(s) sans paiement"
+                if row[5]
+                else ""
+            ),
+            "amount_gnf": int(row[4] or 0),
+        }
+        for row in followup_rows[:8]
+    ]
+
+    renewal_items = [
+        {
+            "id": str(row[0]),
+            "primary": row[1] or "Abonnement",
+            "secondary": _contact(row[2], row[3]),
+            "detail": (
+                "Échéance : " + row[5].strftime("%d/%m/%Y")
+            ),
+            "amount_gnf": int(row[4] or 0),
+        }
+        for row in renewal_rows[:8]
+    ]
+
     return {
         "space": "sales",
         "title": "Pilotage commercial",
         "subtitle": (
-            "Commandes, paiements, offres "
-            "et activité clients."
+            "Encaissements, commandes à relancer "
+            "et abonnements à renouveler."
         ),
         "metrics": [
             _metric(
-                "orders_total",
-                "Commandes",
-                orders_total,
+                "revenue_30d",
+                "Encaissements (30 jours)",
+                int(revenue_30d or 0),
+                format_kind="gnf",
+            ),
+            _metric(
+                "payment_rate",
+                "Commandes payées (30 jours)",
+                payment_rate,
+                format_kind="percent",
+            ),
+            _metric(
+                "followup",
+                "Commandes à relancer",
+                len(followup_rows),
+            ),
+            _metric(
+                "renewals",
+                "Abonnements à renouveler (30 jours)",
+                len(renewal_rows),
             ),
             _metric(
                 "pending_orders",
                 "Commandes en attente",
                 pending_orders,
-            ),
-            _metric(
-                "paid_orders",
-                "Commandes payées",
-                paid_orders,
-            ),
-            _metric(
-                "revenue",
-                "Encaissements",
-                int(revenue or 0),
-                format_kind="gnf",
             ),
             _metric(
                 "pending_payments",
@@ -740,15 +848,35 @@ def _sales_dashboard() -> dict:
                 active_subscriptions,
             ),
             _metric(
-                "active_plans",
-                "Offres actives",
-                active_plans,
-            ),
-            _metric(
                 "recent_clients",
-                "Nouveaux clients 7j",
+                "Nouveaux clients (7 jours)",
                 recent_clients,
             ),
+        ],
+        "sections": [
+            {
+                "key": "followup",
+                "title": "Commandes à relancer",
+                "description": (
+                    "En attente de paiement depuis plus de 48 heures : "
+                    "appelez le client avant que la commande ne soit abandonnée."
+                ),
+                "empty": "Aucune commande à relancer.",
+                "href": "/sales/commandes",
+                "total": len(followup_rows),
+                "items": followup_items,
+            },
+            {
+                "key": "renewals",
+                "title": "Abonnements à renouveler",
+                "description": (
+                    "Échéance dans les 30 prochains jours."
+                ),
+                "empty": "Aucun abonnement n’arrive à échéance.",
+                "href": "/sales/abonnements",
+                "total": len(renewal_rows),
+                "items": renewal_items,
+            },
         ],
         "activity": recent,
     }

@@ -851,7 +851,25 @@ export type BackofficeRoleMetric = {
   value: number;
   format:
     | "number"
-    | "gnf";
+    | "gnf"
+    | "percent";
+};
+
+
+export type BackofficeDashboardSection = {
+  key: string;
+  title: string;
+  description?: string;
+  empty?: string;
+  href?: string;
+  total?: number;
+  items: Array<{
+    id: string;
+    primary: string;
+    secondary?: string | null;
+    detail?: string | null;
+    amount_gnf?: number | null;
+  }>;
 };
 
 
@@ -871,6 +889,8 @@ export type BackofficeRoleDashboardResponse = {
   subtitle: string;
 
   metrics: BackofficeRoleMetric[];
+
+  sections?: BackofficeDashboardSection[];
 
   activity:
     BackofficeRoleActivityItem[];
