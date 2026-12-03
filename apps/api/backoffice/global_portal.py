@@ -739,6 +739,7 @@ def _sales_dashboard() -> dict:
             FROM public.orders
             WHERE status = 'pending'
               AND created_at < now() - interval '48 hours'
+              AND created_at >= now() - interval '30 days'
             ORDER BY created_at ASC
             LIMIT 200
             """
@@ -858,7 +859,7 @@ def _sales_dashboard() -> dict:
                 "key": "followup",
                 "title": "Commandes à relancer",
                 "description": (
-                    "En attente de paiement depuis plus de 48 heures : "
+                    "En attente de paiement depuis 2 à 30 jours : "
                     "appelez le client avant que la commande ne soit abandonnée."
                 ),
                 "empty": "Aucune commande à relancer.",
