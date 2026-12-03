@@ -18,7 +18,6 @@ import {
   PackagePlus,
   RefreshCw,
   Search,
-  ShieldCheck,
   Sparkles,
   Workflow,
   X,
@@ -117,11 +116,11 @@ function statusLabel(
 ) {
   const labels:
     Record<string, string> = {
-      generated: "Générée",
-      available: "Disponible",
-      assigned: "Affectée",
-      installed: "Installée",
-      active: "Active",
+      generated: "Numéro réservé",
+      available: "En stock",
+      assigned: "Attribuée",
+      installed: "Posée",
+      active: "En service",
       suspended: "Suspendue",
       cancelled: "Annulée",
       replaced: "Remplacée",
@@ -502,7 +501,7 @@ type GenerateForm = {
 const EMPTY_FORM:
   GenerateForm = {
     commune_id: "",
-    category: "",
+    category: "residential",
     quantity: "100",
     expected_delivery: "",
     notes: "",
@@ -923,7 +922,7 @@ export function AdminBeaconsPage() {
       });
 
       setSuccess(
-        `${formatNumber(quantity)} numéro(s) Adresse GN ont été générés et réservés. Ils restent au statut Générée jusqu’à leur prise en charge par l’équipe OPS.`,
+        `${formatNumber(quantity)} numéro(s) ont été générés. Prochaine étape : OPS commande les plaques au fournisseur — vous pouvez télécharger le bon de fabrication ci-contre.`,
       );
 
       setConfirmationOpen(
@@ -1084,9 +1083,9 @@ export function AdminBeaconsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Référentiel national"
+        eyebrow="Parc de balises"
         title="Balises Adresse GN"
-        description="Générez les numéros nationaux, suivez leur progression et gardez une séparation stricte entre identité numérique et disponibilité physique."
+        description="Créez de nouveaux numéros de balises et suivez chaque balise, de la réservation du numéro jusqu’à sa mise en service."
         icon={Hash}
         actions={
           <button
@@ -1104,29 +1103,17 @@ export function AdminBeaconsPage() {
           >
             <PackagePlus className="h-4 w-4" />
             {generationOpen
-              ? "Formulaire ouvert"
-              : "Générer un nouveau lot"}
+              ? "Fermer le formulaire"
+              : "Générer des balises"}
           </button>
-        }
-        meta={
-          <>
-            <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-600">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              Autorité : Administration
-            </span>
-
-            <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-600">
-              Format : CCCCC-NNNNNNNNC
-            </span>
-          </>
         }
       />
 
       {generationOpen ? (
         <div className="animate-in fade-in slide-in-from-top-2 duration-200">
         <SectionCard
-          title="Nouveau lot de balises"
-          description="Réserver une série de numéros nationaux. Aucun stock physique n’est créé à cette étape."
+          title="Générer des balises"
+          description="Choisissez la commune, le type et la quantité. Aucune plaque physique n’est créée à cette étape."
           icon={PackagePlus}
           actions={
             <button
@@ -1159,7 +1146,7 @@ export function AdminBeaconsPage() {
 
               <label className="block space-y-2">
                 <span className="text-sm font-semibold text-slate-800">
-                  1. Commune d’émission
+                  Commune
                 </span>
 
                 <select
@@ -1180,7 +1167,7 @@ export function AdminBeaconsPage() {
                   className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none transition focus:border-[#2E4A7B] focus:ring-2 focus:ring-[#2E4A7B]/10"
                 >
                   <option value="">
-                    Sélectionner une commune officielle…
+                    Choisir une commune…
                   </option>
 
                   {(communeField
@@ -1211,7 +1198,7 @@ export function AdminBeaconsPage() {
 
               <fieldset className="space-y-3">
                 <legend className="text-sm font-semibold text-slate-800">
-                  2. Type de balise
+                  Type de balise
                 </legend>
 
                 <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -1271,7 +1258,7 @@ export function AdminBeaconsPage() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <label className="block space-y-2">
                   <span className="text-sm font-semibold text-slate-800">
-                    3. Quantité
+                    Combien de balises ?
                   </span>
 
                   <input
@@ -1295,14 +1282,41 @@ export function AdminBeaconsPage() {
                     className="h-11 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none transition focus:border-[#2E4A7B] focus:ring-2 focus:ring-[#2E4A7B]/10"
                   />
 
+                  <div className="flex flex-wrap gap-2">
+                    {[50, 100, 250, 500, 1000].map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        onClick={() => setForm((current) => ({ ...current, quantity: String(n) }))}
+                        className={[
+                          "rounded-lg border px-3 py-1.5 text-xs font-semibold transition",
+                          form.quantity === String(n)
+                            ? "border-[#2E4A7B] bg-[#2E4A7B]/10 text-[#1E3660]"
+                            : "border-slate-200 bg-white text-slate-600 hover:border-slate-300",
+                        ].join(" ")}
+                      >
+                        {formatNumber(n)}
+                      </button>
+                    ))}
+                  </div>
                   <span className="block text-xs text-slate-500">
-                    De 1 à 5 000 numéros par lot.
+                    Entre 1 et 5 000 par lot.
                   </span>
                 </label>
 
-                <label className="block space-y-2">
+                
+              </div>
+
+              <details className="group rounded-2xl border border-slate-200 bg-white">
+                <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-semibold text-slate-700">
+                  Options (date de livraison, note)
+                  <span className="text-xs font-normal text-slate-400 group-open:hidden">Afficher</span>
+                  <span className="hidden text-xs font-normal text-slate-400 group-open:inline">Masquer</span>
+                </summary>
+                <div className="space-y-4 border-t border-slate-100 p-4">
+                  <label className="block space-y-2">
                   <span className="text-sm font-semibold text-slate-800">
-                    4. Livraison fournisseur prévue
+                    Date de livraison prévue
                   </span>
 
                   <input
@@ -1324,18 +1338,16 @@ export function AdminBeaconsPage() {
                   />
 
                   <span className="block text-xs text-slate-500">
-                    Facultatif — la commande fournisseur sera ensuite gérée par OPS.
+                    Facultatif. OPS gère ensuite la commande auprès du fournisseur.
                   </span>
                 </label>
-              </div>
-
-              <label className="block space-y-2">
+                  <label className="block space-y-2">
                 <span className="text-sm font-semibold text-slate-800">
-                  5. Note interne
+                  Note interne (facultatif)
                 </span>
 
                 <textarea
-                  rows={4}
+                  rows={3}
                   value={
                     form.notes
                   }
@@ -1353,11 +1365,13 @@ export function AdminBeaconsPage() {
                   className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm outline-none transition focus:border-[#2E4A7B] focus:ring-2 focus:ring-[#2E4A7B]/10"
                 />
               </label>
+                </div>
+              </details>
             </div>
 
             <aside className="h-fit rounded-2xl border border-slate-200 bg-slate-50/70 p-5">
               <p className="text-xs font-bold uppercase tracking-[0.14em] text-slate-400">
-                Résumé
+                Récapitulatif
               </p>
 
               <dl className="mt-4 space-y-4">
@@ -1409,16 +1423,11 @@ export function AdminBeaconsPage() {
                   </dd>
                 </div>
 
-                <div>
-                  <dt className="text-xs text-slate-500">
-                    Statut initial
-                  </dt>
-                  <dd className="mt-1">
-                    <StatusBadge
-                      status="generated"
-                      label="Générée"
-                    />
-                  </dd>
+                <div className="rounded-xl border border-slate-200 bg-white p-3 text-xs leading-5 text-slate-600">
+                  <p className="font-semibold text-slate-800">Et ensuite ?</p>
+                  <p className="mt-1">
+                    Les numéros sont réservés. OPS les commande au fournisseur, les reçoit et les contrôle avant qu’ils puissent être posés.
+                  </p>
                 </div>
               </dl>
 
@@ -1433,11 +1442,11 @@ export function AdminBeaconsPage() {
                 <PackagePlus className="h-4 w-4" />
                 {saving
                   ? "Génération…"
-                  : "Générer et réserver les numéros"}
+                  : "Vérifier et générer"}
               </button>
 
               <p className="mt-3 text-xs leading-5 text-slate-500">
-                Cette action réserve les numéros nationaux. Elle ne confirme ni fabrication, ni réception, ni disponibilité physique.
+                Vous pourrez vérifier le récapitulatif avant de valider.
               </p>
             </aside>
           </form>
@@ -1527,96 +1536,96 @@ export function AdminBeaconsPage() {
         />
 
         <MetricCard
-          label="Générées"
+          label="Numéros réservés"
           value={
             formatNumber(
               counts.generated
               ?? 0,
             )
           }
-          detail="Numéros réservés, pas encore disponibles"
+          detail="En attente de commande par OPS"
           icon={PackagePlus}
           accent="violet"
         />
 
         <MetricCard
-          label="Disponibles"
+          label="En stock"
           value={
             formatNumber(
               counts.available
               ?? 0,
             )
           }
-          detail="Plaques reçues et QC conformes par OPS"
+          detail="Plaques reçues et contrôlées, prêtes à poser"
           icon={PackageCheck}
           accent="teal"
         />
 
         <MetricCard
-          label="Actives"
+          label="En service"
           value={
             formatNumber(
               counts.active
               ?? 0,
             )
           }
-          detail="Installations terrain validées"
+          detail="Poses validées par le superviseur"
           icon={Sparkles}
           accent="amber"
         />
       </section>
 
-      <SectionCard
-        title="Cycle d’une balise"
-        description="Le numéro est créé par l’Administration ; la disponibilité physique dépend ensuite d’OPS."
-        icon={Workflow}
-      >
-        <WorkflowStepper
+      <details className="group rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-sm font-semibold text-slate-800">
+          <span className="inline-flex items-center gap-2">
+            <Workflow className="h-4 w-4 text-slate-400" />
+            Comment vit une balise ?
+          </span>
+          <span className="text-xs font-normal text-slate-400 group-open:hidden">Afficher</span>
+          <span className="hidden text-xs font-normal text-slate-400 group-open:inline">Masquer</span>
+        </summary>
+        <div className="border-t border-slate-100 p-5">
+          <WorkflowStepper
           steps={[
             {
               key: "generated",
-              label: "Numéro généré",
-              description: "Identité nationale réservée.",
+              label: "Numéro réservé",
+              description: "L’administration crée le numéro.",
               state: "complete",
             },
             {
               key: "available",
-              label: "Disponible",
-              description: "Plaque reçue et QC conforme par OPS.",
+              label: "En stock",
+              description: "OPS reçoit et contrôle la plaque.",
               state: "current",
             },
             {
               key: "assigned",
-              label: "Affectée",
+              label: "Attribuée",
               description: "Le superviseur associe une balise disponible.",
             },
             {
               key: "planned",
-              label: "Planifiée",
+              label: "Pose planifiée",
               description: "L’intervention terrain est programmée.",
             },
             {
               key: "installed",
-              label: "Installée",
+              label: "Posée",
               description: "La pose est réalisée par l’Agent.",
             },
             {
               key: "active",
-              label: "Active",
+              label: "En service",
               description: "Le superviseur valide l’installation.",
             },
           ]}
         />
-
-        <div className="mt-4 flex items-start gap-3 rounded-2xl border border-sky-200 bg-sky-50/70 p-4 text-sm text-sky-900">
-          <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" />
-          <p className="leading-6">
-            <strong>Générée ≠ Disponible.</strong>
-            {" "}
-            Une balise générée est une identité numérique. Elle devient disponible uniquement après commande fournisseur, réception physique et contrôle qualité conformes par OPS.
+          <p className="mt-4 text-sm leading-6 text-slate-600">
+            Un numéro réservé n’est pas encore une plaque utilisable : il passe « En stock » une fois la plaque commandée, reçue et contrôlée par OPS.
           </p>
         </div>
-      </SectionCard>
+      </details>
 
 
       <SectionCard
@@ -1919,18 +1928,18 @@ export function AdminBeaconsPage() {
 
                   <div>
                     <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#2E4A7B]">
-                      Validation administrative
+                      Dernière vérification
                     </p>
 
                     <h2
                       id="generation-confirmation-title"
                       className="mt-1 text-xl font-semibold tracking-tight text-slate-950"
                     >
-                      Confirmer la génération du lot
+                      Confirmer la génération
                     </h2>
 
                     <p className="mt-2 text-sm leading-6 text-slate-500">
-                      Vérifiez les informations avant de réserver définitivement les numéros nationaux.
+                      Vérifiez les informations avant de valider.
                     </p>
                   </div>
                 </div>
@@ -2007,13 +2016,10 @@ export function AdminBeaconsPage() {
 
                 <div>
                   <dt className="text-xs font-medium uppercase tracking-wide text-slate-400">
-                    Statut initial
+                    État initial
                   </dt>
                   <dd className="mt-2">
-                    <StatusBadge
-                      status="generated"
-                      label="Générée"
-                    />
+                    <StatusBadge status="generated" label="Numéro réservé" />
                   </dd>
                 </div>
               </dl>
@@ -2036,7 +2042,7 @@ export function AdminBeaconsPage() {
                     numéro(s) nationaux
                   </strong>
                   .
-                  Elle ne crée aucun stock physique et ne rend aucune plaque disponible. La disponibilité sera établie ensuite par OPS après approvisionnement, réception et QC.
+                  Aucune plaque physique n’est créée : OPS les commande ensuite au fournisseur, les reçoit et les contrôle avant qu’elles soient en stock.
                 </p>
               </div>
             </div>
