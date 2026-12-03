@@ -68,3 +68,11 @@ test-results/
 
 # Viago : signalements communautaires (donnees locales, jamais commitees)
 .viago-data/
+
+# Scripts de déploiement jetables et sorties de diagnostic (historique local, jamais commité)
+tools/archive-deploys/
+typecheck_*.txt
+__pycache__/
+*.pyc
+Claude outputs/
+dist/
