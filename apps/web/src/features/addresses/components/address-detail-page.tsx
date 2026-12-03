@@ -23,6 +23,9 @@ import { toast } from "sonner";
 import { BeaconMap } from "@/components/BeaconMap";
 import { ClaimDialog } from "@/components/ClaimDialog";
 import { EstablishmentSheet } from "./establishment-sheet";
+import { computeOpenState } from "@/features/viago/opening-hours";
+import { fetchFiche } from "@/features/fiche/fiche-api";
+import { Stars } from "@/features/fiche/fiche-sections";
 import { InstallBanner } from "@/components/InstallBanner";
 import { ReportSheet } from "@/components/ReportSheet";
 import { ShareSheet } from "@/components/ShareSheet";
@@ -216,6 +219,23 @@ export function AddressDetailPage({
     setFavoriteMutating,
   ] =
     useState(false);
+
+  const [ficheRating, setFicheRating] = useState<{ average: number; count: number } | null>(null);
+
+  useEffect(() => {
+    if (!result?.business_name) {
+      return;
+    }
+    const controller = new AbortController();
+    fetchFiche(result.public_number, { signal: controller.signal })
+      .then((fiche) => {
+        if (fiche && fiche.rating.count > 0 && fiche.rating.average !== null) {
+          setFicheRating({ average: fiche.rating.average, count: fiche.rating.count });
+        }
+      })
+      .catch(() => { /* note indisponible : la carte reste complète sans elle */ });
+    return () => controller.abort();
+  }, [result?.business_name, result?.public_number]);
 
 
   useEffect(() => {
@@ -690,29 +710,25 @@ export function AddressDetailPage({
       <div className="absolute inset-x-0 bottom-0 z-[500] md:inset-x-auto md:bottom-auto md:left-6 md:top-6">
         <div className="shadow-brand-lg mx-auto w-full max-w-md rounded-t-2xl border border-slate-200/60 bg-card p-6 sm:p-7 md:mx-0 md:max-w-sm md:rounded-2xl">
           <div className="space-y-4">
-            <div className="flex items-center justify-between gap-3">
-              <span className="font-mono text-lg font-semibold tracking-tight text-primary sm:text-xl">
-                {
-                  address.public_number
-                }
-              </span>
-
-              {address.verification_level ===
-                "verified" && (
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-success/10 px-3 py-1 text-xs font-medium text-success">
-                  <BadgeCheck className="size-3.5" />
-
-                  Vérifiée
+            <div className="flex flex-col gap-1">
+              <div className={`flex items-center justify-between gap-3 ${address.business_name ? "order-2" : ""}`}>
+                <span className={address.business_name ? "font-mono text-sm font-medium tracking-tight text-slate-500" : "font-mono text-lg font-semibold tracking-tight text-primary sm:text-xl"}>
+                  {address.public_number}
                 </span>
-              )}
+
+                {address.verification_level === "verified" && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-success/10 px-3 py-1 text-xs font-medium text-success">
+                    <BadgeCheck className="size-3.5" />
+
+                    Vérifiée
+                  </span>
+                )}
+              </div>
+
+              <h1 className="text-display order-1 text-2xl font-bold leading-tight text-foreground">
+                {displayName(address)}
+              </h1>
             </div>
-
-
-            <h1 className="text-display text-2xl font-bold leading-tight text-foreground">
-              {displayName(
-                address,
-              )}
-            </h1>
 
 
             <div className="flex flex-wrap items-center gap-2">
@@ -721,6 +737,27 @@ export function AddressDetailPage({
                   address.category,
                 )}
               </span>
+
+              {address.business_name && address.opening_hours && (() => {
+                const state = computeOpenState(address.opening_hours);
+                const tone: Record<string, string> = {
+                  open: "bg-emerald-100 text-emerald-800",
+                  closing: "bg-amber-100 text-amber-800",
+                  closed: "bg-red-100 text-red-700",
+                  unknown: "bg-slate-100 text-slate-600",
+                };
+                return state.state === "unknown" ? null : (
+                  <span className={`rounded-full px-3 py-1 text-xs font-semibold ${tone[state.state]}`}>{state.label}</span>
+                );
+              })()}
+
+              {address.business_name && ficheRating && (
+                <span className="inline-flex items-center gap-1.5 text-xs text-slate-600">
+                  <b className="text-slate-900">{ficheRating.average.toFixed(1)}</b>
+                  <Stars value={ficheRating.average} className="size-3.5" />
+                  ({ficheRating.count})
+                </span>
+              )}
             </div>
 
 
@@ -957,6 +994,10 @@ export function AddressDetailPage({
       {establishmentOpen && address.business_name && (
         <EstablishmentSheet
           number={address.public_number}
+          categoryLabel={categoryLabel(address.category)}
+          accessNote={address.access_point_note}
+          verified={address.verification_level === "verified"}
+          navigateHref={`/viago?to=${encodeURIComponent(address.public_number)}`}
           name={address.business_name}
           phone={address.phone}
           openingHours={address.opening_hours}
