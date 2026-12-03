@@ -17,10 +17,11 @@ try {
   for ($i = 0; $i -lt 30; $i++) { Start-Sleep -Seconds 2; docker exec $name pg_isready -U postgres *> $null; if ($LASTEXITCODE -eq 0) { break } }
   Start-Sleep -Seconds 3
   $prep = @'
+create schema if not exists extensions;
 create extension if not exists postgis;
-create extension if not exists pgcrypto;
-create extension if not exists "uuid-ossp";
-create extension if not exists unaccent;
+create extension if not exists pgcrypto schema extensions;
+create extension if not exists "uuid-ossp" schema extensions;
+create extension if not exists unaccent schema extensions;
 do $$ begin
   if not exists (select 1 from pg_roles where rolname='anon') then create role anon nologin; end if;
   if not exists (select 1 from pg_roles where rolname='authenticated') then create role authenticated nologin; end if;
@@ -35,8 +36,10 @@ create schema if not exists maps;
   Write-Host "Restauration (des avertissements sur des rôles Supabase sont normaux)…"
   $out = docker exec $name pg_restore -U postgres -d restore --no-owner --no-privileges /tmp/test.dump 2>&1 | ForEach-Object { "$_" }
   $out | Select-Object -Last 2
-  $orders = $out | Where-Object { $_ -match "orders" } | Select-Object -First 3
-  if ($orders) { Write-Host "Erreurs concernant orders :" -ForegroundColor Yellow; $orders }
+  $errs = $out | Where-Object { $_ -match "^pg_restore: error: could not execute query: ERROR:" } |
+    ForEach-Object { ($_ -replace "^pg_restore: error: could not execute query: ERROR:\s*", "").Trim() }
+  Write-Host "`n=== Erreurs de restauration par type ===" -ForegroundColor Yellow
+  $errs | Group-Object | Sort-Object Count -Descending | Select-Object -First 12 | ForEach-Object { Write-Host ("{0,3} x {1}" -f $_.Count, $_.Name) }
   Write-Host "`n=== Lignes restaurées ===" -ForegroundColor Cyan
   docker exec $name psql -U postgres -d restore -At -c "select 'tables: '||count(*) from information_schema.tables where table_schema in ('public','private','maps','auth') and table_type='BASE TABLE';"
   foreach ($t in "public.addresses", "public.beacons", "public.installations", "public.orders", "public.profiles") {
