@@ -558,10 +558,58 @@ def load_dashboard():
     ) = objective_row
 
     # ============================================================================================
-    # Contrat historique
+    # Points d'attention : ce qui demande une décision
+    # ============================================================================================
+
+    def _count(sql):
+        return int(_fetchall(sql)[0][0] or 0)
+
+    alertes = {
+        "positionsHorsCommune": _count(
+            """
+            SELECT COUNT(*)
+            FROM public.installations i
+            JOIN public.addresses a
+              ON a.beacon_id = i.beacon_id
+            WHERE a.position_check = 'outside'
+              AND i.validated_at IS NULL
+              AND i.uninstalled_at IS NULL
+            """
+        ),
+        "installationsAControler": _count(
+            """
+            SELECT COUNT(*)
+            FROM public.installations
+            WHERE validated_at IS NULL
+              AND uninstalled_at IS NULL
+            """
+        ),
+        "interventionsEnRetard": _count(
+            """
+            SELECT COUNT(*)
+            FROM public.pending_installations
+            WHERE status IN ('assigned', 'planned')
+              AND scheduled_at IS NOT NULL
+              AND scheduled_at < now()
+            """
+        ),
+        "commandesARelancer": _count(
+            """
+            SELECT COUNT(*)
+            FROM public.orders
+            WHERE status = 'pending'
+              AND created_at < now() - interval '48 hours'
+              AND created_at >= now() - interval '30 days'
+            """
+        ),
+    }
+
+    # ============================================================================================
+    # Réponse
     # ============================================================================================
 
     return {
+        "alertes": alertes,
         "balisesActives": int(
             active_beacons
         ),

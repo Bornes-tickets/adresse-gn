@@ -321,6 +321,13 @@ export type AdminDashboardResponse = {
   signalementsOuverts: number;
   agentsActifs: number;
 
+  alertes?: {
+    positionsHorsCommune: number;
+    installationsAControler: number;
+    interventionsEnRetard: number;
+    commandesARelancer: number;
+  };
+
   installationsParJour: Array<{
     jour: string;
     total: number;

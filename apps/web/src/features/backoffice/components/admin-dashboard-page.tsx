@@ -344,6 +344,66 @@ export function AdminDashboardPage() {
         />
       </section>
 
+      {data.alertes ? (
+        <section aria-label="À traiter en priorité" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {[
+            {
+              label: "Poses hors commune",
+              hint: "Position GPS à vérifier avant validation",
+              value: data.alertes.positionsHorsCommune,
+              href: "/supervisor/installations",
+              tone: "rose",
+            },
+            {
+              label: "Installations à contrôler",
+              hint: "En attente de validation du superviseur",
+              value: data.alertes.installationsAControler,
+              href: "/supervisor/installations",
+              tone: "amber",
+            },
+            {
+              label: "Interventions en retard",
+              hint: "Date prévue dépassée",
+              value: data.alertes.interventionsEnRetard,
+              href: "/supervisor/agents",
+              tone: "rose",
+            },
+            {
+              label: "Commandes à relancer",
+              hint: "En attente de paiement depuis 2 à 30 jours",
+              value: data.alertes.commandesARelancer,
+              href: "/sales/commandes",
+              tone: "amber",
+            },
+          ].map((alert) => {
+            const urgent = alert.value > 0;
+
+            return (
+              <Link
+                key={alert.label}
+                href={alert.href}
+                className={
+                  urgent
+                    ? alert.tone === "rose"
+                      ? "rounded-2xl border border-rose-200 bg-rose-50/70 p-4 transition hover:bg-rose-50"
+                      : "rounded-2xl border border-amber-200 bg-amber-50/70 p-4 transition hover:bg-amber-50"
+                    : "rounded-2xl border border-emerald-200 bg-emerald-50/50 p-4 transition hover:bg-emerald-50"
+                }
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <p className="text-sm font-semibold text-slate-900">{alert.label}</p>
+                  <strong className="text-2xl text-slate-950">{formatNumber(alert.value)}</strong>
+                </div>
+
+                <p className="mt-1 text-xs leading-5 text-slate-600">
+                  {urgent ? alert.hint : "Rien à traiter"}
+                </p>
+              </Link>
+            );
+          })}
+        </section>
+      ) : null}
+
       <section className="grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
         <SectionCard
           title="À surveiller"
