@@ -48,6 +48,11 @@ import {
 } from "@/features/agent/api";
 
 import {
+  enqueueCompletion,
+  isTransientError,
+} from "@/features/agent/offline-queue";
+
+import {
   getAccessToken,
 } from "@/lib/supabase/browser";
 import { EstablishmentEditor } from "@/features/backoffice/components/establishment-editor";
@@ -773,6 +778,13 @@ export function AgentInstallPage() {
     setPositionCheck,
   ] = useState<AgentPositionCheck | null>(
     null,
+  );
+
+  const [
+    queued,
+    setQueued,
+  ] = useState(
+    false,
   );
 
   const [
@@ -1579,20 +1591,31 @@ export function AgentInstallPage() {
     );
 
 
+    let queuedPayload:
+      AgentCompletePayload
+      | null = null;
+
+
+    async function queueCompletion(
+      pending: AgentCompletePayload,
+    ) {
+      await enqueueCompletion({
+        pendingInstallationId,
+        beaconNumber:
+          task?.beacon.public_number
+          ?? "",
+        payload: pending,
+      });
+
+      stopGpsWatch();
+
+      setQueued(true);
+
+      setCompleted(true);
+    }
+
+
     try {
-      const token =
-        await getAccessToken();
-
-
-      if (!token) {
-        router.replace(
-          "/agent/login",
-        );
-
-        return;
-      }
-
-
       const payload:
         AgentCompletePayload =
           {
@@ -1638,6 +1661,33 @@ export function AgentInstallPage() {
           };
 
 
+      queuedPayload = payload;
+
+
+      // Hors connexion : la pose est conservée sur le téléphone et envoyée au retour du réseau.
+      if (
+        typeof navigator !== "undefined"
+        && navigator.onLine === false
+      ) {
+        await queueCompletion(payload);
+
+        return;
+      }
+
+
+      const token =
+        await getAccessToken();
+
+
+      if (!token) {
+        router.replace(
+          "/agent/login",
+        );
+
+        return;
+      }
+
+
       const response =
         await completeAgentTask(
           pendingInstallationId,
@@ -1681,6 +1731,31 @@ export function AgentInstallPage() {
         );
 
         return;
+      }
+
+
+      // Coupure réseau pendant l'envoi : on met la pose en file d'attente locale.
+      if (
+        queuedPayload
+        && (
+          isTransientError(error)
+          || (
+            typeof navigator !== "undefined"
+            && navigator.onLine === false
+          )
+        )
+      ) {
+        try {
+          await queueCompletion(queuedPayload);
+
+          return;
+        } catch {
+          setSubmitError(
+            "Réseau indisponible et enregistrement local impossible. Gardez cet écran ouvert et réessayez.",
+          );
+
+          return;
+        }
       }
 
 
@@ -1837,7 +1912,9 @@ export function AgentInstallPage() {
             text-slate-950
           "
         >
-          Pose enregistrée
+          {queued
+            ? "Pose gardée sur le téléphone"
+            : "Pose enregistrée"}
         </h1>
 
         <p
@@ -1853,8 +1930,9 @@ export function AgentInstallPage() {
           <strong>
             {formatAgentV1AddressNumber(task.beacon.public_number)}
           </strong>{" "}
-          a été enregistrée. L’adresse reste privée
-          et non vérifiée jusqu?au contrôle qualité.
+          {queued
+            ? "est prête. Pas de réseau pour le moment : la pose sera envoyée automatiquement dès que la connexion revient. Gardez l’application installée et ne vous déconnectez pas."
+            : "a été enregistrée. L’adresse reste privée et non vérifiée jusqu’au contrôle qualité."}
         </p>
 
         <button

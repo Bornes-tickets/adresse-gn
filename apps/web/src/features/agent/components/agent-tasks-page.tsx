@@ -62,6 +62,8 @@ import {
 
 import { AgentBottomNav } from "@/features/agent/components/agent-bottom-nav";
 
+import { useOfflineQueue } from "@/features/agent/offline-queue";
+
 import {
   cn,
 } from "@/lib/utils";
@@ -457,6 +459,27 @@ export function AgentTasksPage() {
   ]);
 
 
+  const queue = useOfflineQueue((count) => {
+    toast.success(
+      count > 1
+        ? `${count} poses envoyées`
+        : "Pose envoyée",
+      {
+        description:
+          "Les poses gardées sur le téléphone ont été transmises.",
+      },
+    );
+
+    void loadTasks();
+  });
+
+  const queuedIds = new Set(
+    queue.items
+      .filter((item) => item.status === "pending")
+      .map((item) => item.pendingInstallationId),
+  );
+
+
   const [here, setHere] = useState<Coords | null>(null);
   const [locating, setLocating] = useState(false);
   const [sortNearest, setSortNearest] = useState(false);
@@ -580,6 +603,22 @@ export function AgentTasksPage() {
   function openInstallation(
     task: AgentTask,
   ) {
+    if (
+      queuedIds.has(
+        task.pending_installation_id,
+      )
+    ) {
+      toast.info(
+        "Pose déjà terminée",
+        {
+          description:
+            "Elle est gardée sur le téléphone et sera envoyée dès le retour du réseau.",
+        },
+      );
+
+      return;
+    }
+
     if (
       !task
         .can_start_installation
@@ -1054,6 +1093,56 @@ export function AgentTasksPage() {
                 {error}
               </div>
             </div>
+          </div>
+        )}
+
+
+        {queue.items.length > 0 && (
+          <div
+            role="status"
+            className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm text-sky-900"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="font-semibold">
+                  {queue.items.filter((item) => item.status === "pending").length > 0
+                    ? `${queue.items.filter((item) => item.status === "pending").length} pose(s) en attente d’envoi`
+                    : "Pose(s) à signaler au superviseur"}
+                </p>
+                <p className="mt-0.5 text-xs text-sky-800">
+                  Gardées sur ce téléphone, envoyées automatiquement dès que le réseau revient.
+                </p>
+              </div>
+
+              {queue.items.some((item) => item.status === "pending") ? (
+                <button
+                  type="button"
+                  onClick={() => void queue.syncNow()}
+                  disabled={queue.syncing}
+                  className="flex shrink-0 items-center gap-1.5 rounded-lg bg-sky-600 px-3 py-2 text-xs font-semibold text-white disabled:opacity-60"
+                >
+                  {queue.syncing ? (
+                    <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <RefreshCw className="h-3.5 w-3.5" />
+                  )}
+                  Envoyer
+                </button>
+              ) : null}
+            </div>
+
+            <ul className="mt-2 space-y-1 text-xs">
+              {queue.items.map((item) => (
+                <li key={item.pendingInstallationId}>
+                  <span className="font-semibold">{item.beaconNumber || "Balise"}</span>
+                  {item.status === "failed"
+                    ? ` — refusée : ${item.lastError ?? "erreur"}. Contactez votre superviseur.`
+                    : item.lastError
+                      ? ` — ${item.lastError}`
+                      : " — en attente"}
+                </li>
+              ))}
+            </ul>
           </div>
         )}
 
