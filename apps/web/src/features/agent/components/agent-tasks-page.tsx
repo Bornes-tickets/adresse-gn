@@ -99,6 +99,33 @@ function initials(
 }
 
 
+type Coords = { lat: number; lng: number };
+
+
+function distanceKm(from: Coords, to: Coords) {
+  const rad = Math.PI / 180;
+  const dLat = (to.lat - from.lat) * rad;
+  const dLng = (to.lng - from.lng) * rad;
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(from.lat * rad) * Math.cos(to.lat * rad) * Math.sin(dLng / 2) ** 2;
+
+  return 6371 * 2 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+
+function distanceLabel(km: number) {
+  return km < 1 ? `${Math.max(1, Math.round(km * 10) * 100)} m` : `${km.toFixed(km < 10 ? 1 : 0)} km`;
+}
+
+
+function taskCoords(task: AgentTask): Coords | null {
+  const { commune_lat: lat, commune_lng: lng } = task.site;
+
+  return typeof lat === "number" && typeof lng === "number" ? { lat, lng } : null;
+}
+
+
 function communeCode(
   number: string,
 ) {
@@ -430,6 +457,49 @@ export function AgentTasksPage() {
   ]);
 
 
+  const [here, setHere] = useState<Coords | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [sortNearest, setSortNearest] = useState(false);
+
+
+  function toggleNearest() {
+    if (sortNearest) {
+      setSortNearest(false);
+
+      return;
+    }
+
+    if (here) {
+      setSortNearest(true);
+
+      return;
+    }
+
+    if (!("geolocation" in navigator)) {
+      toast.info("Géolocalisation indisponible sur cet appareil.");
+
+      return;
+    }
+
+    setLocating(true);
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setHere({ lat: position.coords.latitude, lng: position.coords.longitude });
+        setSortNearest(true);
+        setLocating(false);
+      },
+      () => {
+        toast.info("Position introuvable", {
+          description: "Autorisez la localisation pour trier par proximité.",
+        });
+        setLocating(false);
+      },
+      { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 },
+    );
+  }
+
+
   const filtered =
     useMemo(
       () => {
@@ -438,11 +508,25 @@ export function AgentTasksPage() {
             .trim()
             .toLowerCase();
 
+        const sortByDistance = (list: AgentTask[]) => {
+          if (!sortNearest || !here) {
+            return list;
+          }
+
+          const key = (task: AgentTask) => {
+            const coords = taskCoords(task);
+
+            return coords ? distanceKm(here, coords) : Number.POSITIVE_INFINITY;
+          };
+
+          return [...list].sort((left, right) => key(left) - key(right));
+        };
+
         if (!needle) {
-          return tasks;
+          return sortByDistance(tasks);
         }
 
-        return tasks.filter(
+        return sortByDistance(tasks).filter(
           (task) => {
             const values = [
               task.beacon
@@ -475,6 +559,8 @@ export function AgentTasksPage() {
       [
         query,
         tasks,
+        sortNearest,
+        here,
       ],
     );
 
@@ -972,6 +1058,28 @@ export function AgentTasksPage() {
         )}
 
 
+        {total > 1 && (
+          <button
+            type="button"
+            onClick={toggleNearest}
+            disabled={locating}
+            className={cn(
+              "flex h-10 items-center justify-center gap-2 rounded-xl border px-3 text-sm font-semibold shadow-sm transition",
+              sortNearest
+                ? "border-orange-300 bg-orange-50 text-orange-700"
+                : "border-slate-200 bg-white text-slate-700",
+            )}
+          >
+            {locating ? (
+              <LoaderCircle className="h-4 w-4 animate-spin" />
+            ) : (
+              <Target className="h-4 w-4" />
+            )}
+            {sortNearest ? "Tri : les plus proches d’abord" : "Trier par proximité"}
+          </button>
+        )}
+
+
         {total > 5 && (
           <div
             className="relative"
@@ -1418,6 +1526,42 @@ export function AgentTasksPage() {
                                 </span>
                               </div>
                             )}
+
+                            {(() => {
+                              const coords = taskCoords(task);
+
+                              if (!coords) {
+                                return null;
+                              }
+
+                              const km = here ? distanceKm(here, coords) : null;
+
+                              return (
+                                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                                  <a
+                                    href={`https://www.google.com/maps/dir/?api=1&destination=${coords.lat},${coords.lng}&travelmode=driving`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-1.5 rounded-lg bg-sky-50 px-2.5 py-1.5 text-xs font-semibold text-sky-700 active:scale-[0.98]"
+                                  >
+                                    <MapPin className="h-3.5 w-3.5" />
+                                    Itinéraire
+                                  </a>
+
+                                  {km !== null ? (
+                                    <span className="text-xs font-semibold text-slate-600">
+                                      {distanceLabel(km)}
+                                    </span>
+                                  ) : null}
+
+                                  <span className="text-[10px] text-slate-400">
+                                    {task.site.commune_name
+                                      ? `Centre de ${task.site.commune_name} · position approximative`
+                                      : "Position approximative"}
+                                  </span>
+                                </div>
+                              );
+                            })()}
 
                             <div
                               className="

@@ -656,7 +656,66 @@ def list_agent_tasks(
             task
         )
 
+    _attach_commune_position(tasks)
+
     return tasks
+
+
+def _attach_commune_position(
+    tasks: list[dict[str, Any]],
+) -> None:
+    """
+    Ajoute a chaque site le nom et une position approximative de sa commune
+    (point de reference, sinon un point a l'interieur du contour), pour
+    l'itineraire et le tri par distance. Lecture seule, sans effet sur la tache.
+    """
+    commune_ids = sorted(
+        {
+            task["site"]["commune_id"]
+            for task in tasks
+            if task.get("site", {}).get("commune_id")
+        }
+    )
+
+    positions: dict[str, tuple[str, float, float]] = {}
+
+    if commune_ids:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT
+                    c.id::text,
+                    c.name,
+                    ST_Y(p.g),
+                    ST_X(p.g)
+                FROM public.communes c
+                CROSS JOIN LATERAL (
+                    SELECT COALESCE(
+                        c.reference_point::geometry,
+                        ST_PointOnSurface(c.boundary::geometry)
+                    ) AS g
+                ) p
+                WHERE c.id::text = ANY(%s)
+                  AND p.g IS NOT NULL
+                """,
+                [commune_ids],
+            )
+
+            for cid, name, lat, lng in cursor.fetchall():
+                positions[str(cid)] = (name, float(lat), float(lng))
+
+    for task in tasks:
+        site = task.get("site")
+
+        if not isinstance(site, dict):
+            continue
+
+        found = positions.get(str(site.get("commune_id")))
+
+        site["commune_name"] = found[0] if found else None
+        site["commune_lat"] = found[1] if found else None
+        site["commune_lng"] = found[2] if found else None
+
 
 def list_agent_history(
     *,

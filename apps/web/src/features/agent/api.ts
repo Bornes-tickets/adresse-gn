@@ -91,6 +91,9 @@ export type AgentTask = {
     sector_id: string | null;
     address_line: string | null;
     access_point_note: string | null;
+    commune_name?: string | null;
+    commune_lat?: number | null;
+    commune_lng?: number | null;
   };
 };
 
