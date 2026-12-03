@@ -451,7 +451,7 @@ export function AdminDashboardPage() {
               {
                 href: "/admin/balises",
                 title: "Générer un lot de balises",
-                description: "Réserver de nouveaux numéros nationaux V1.",
+                description: "Réserver de nouveaux numéros nationaux.",
                 icon: Boxes,
               },
               {

@@ -625,7 +625,7 @@ function useOpsResource(
         setError(
           loadError instanceof Error
             ? loadError.message
-            : "Impossible de charger les données OPS.",
+            : "Impossible de charger les données pour le moment.",
         );
       }
       finally {
@@ -1068,7 +1068,7 @@ function DashboardActivity({
   return (
     <SectionCard
       title="Activité logistique récente"
-      description="Derniers lots remontés par le dashboard OPS."
+      description="Derniers lots enregistrés par l’équipe OPS."
       icon={Activity}
     >
       {data.activity.length ? (
@@ -1262,7 +1262,7 @@ export function OpsDashboardPage() {
             {
               key: "generated",
               label:
-                "Balises générées V1",
+                "Balises générées",
               value:
                 v1Beacons.filter(
                   (row) =>
@@ -1302,7 +1302,7 @@ export function OpsDashboardPage() {
         setError(
           loadError instanceof Error
             ? loadError.message
-            : "Impossible de charger le pilotage OPS.",
+            : "Impossible de charger le pilotage pour le moment.",
         );
       }
       finally {
@@ -1325,7 +1325,7 @@ export function OpsDashboardPage() {
 
   if (loading) {
     return (
-      <LoadingState label="Chargement du pilotage OPS…" />
+      <LoadingState label="Chargement du pilotage…" />
     );
   }
 
@@ -1336,7 +1336,7 @@ export function OpsDashboardPage() {
   ) {
     return (
       <ErrorState
-        title="Pilotage OPS indisponible"
+        title="Pilotage indisponible"
         description={
           error
           || "Aucune donnée reçue."
@@ -1564,7 +1564,7 @@ export function OpsDashboardPage() {
       <PageHeader
         eyebrow="Opérations · Logistique"
         title="Approvisionnement physique"
-        description="Pilotez uniquement les lots de la nouvelle codification V1, depuis les numéros générés par l’Administration jusqu’à la réception conforme."
+        description="Pilotez les lots, des numéros générés par l’Administration jusqu’à la réception conforme."
         icon={Warehouse}
         meta={
           <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-600">
@@ -1853,7 +1853,7 @@ export function OpsDashboardPage() {
               label:
                 "Bon de commande",
               description:
-                "OPS formalise la commande fournisseur.",
+                "L’équipe OPS passe la commande au fournisseur.",
               state:
                 "current",
             },
@@ -1876,14 +1876,14 @@ export function OpsDashboardPage() {
               label:
                 "Contrôle qualité",
               description:
-                "Le QC conforme déclenche la libération des balises V1 éligibles.",
+                "Le contrôle qualité conforme libère les balises concernées.",
             },
             {
               key: "available",
               label:
                 "Disponible",
               description:
-                "Le Supervisor peut ensuite affecter la balise.",
+                "Le superviseur peut ensuite affecter la balise.",
             },
           ]}
         />
@@ -1984,8 +1984,8 @@ export function OpsDashboardPage() {
         </SectionCard>
 
         <SectionCard
-          title="Passage au Supervisor"
-          description="OPS s’arrête à la disponibilité physique."
+          title="Passage au superviseur"
+          description="L’équipe OPS s’arrête à la disponibilité physique."
           icon={Sparkles}
         >
           <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5">
@@ -2222,7 +2222,7 @@ export function OpsProcurementPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="OPS · Procurement"
+        eyebrow="OPS · Achats"
         title="Commandes fournisseurs"
         description="Travaillez dossier par dossier. L’action principale affichée correspond toujours à la prochaine étape opérationnelle."
         icon={Truck}
@@ -2254,7 +2254,7 @@ export function OpsProcurementPage() {
               v1ProcurementItems.length,
             )
           }
-          detail="Lots V1 physiques"
+          detail="Lots physiques"
           icon={FileText}
           accent="brand"
         />
@@ -2400,12 +2400,12 @@ export function OpsProcurementPage() {
           {resource.loading
             || stock.loading
             || beacons.loading ? (
-            <LoadingState label="Chargement des dossiers fournisseurs V1…" />
+            <LoadingState label="Chargement des dossiers fournisseurs…" />
           ) : resource.error
             || stock.error
             || beacons.error ? (
             <ErrorState
-              title="Dossiers fournisseurs V1 indisponibles"
+              title="Dossiers fournisseurs indisponibles"
               description={
                 resource.error
                 || stock.error
@@ -3075,7 +3075,7 @@ export function OpsStockPage() {
       <PageHeader
         eyebrow="OPS · Inventaire"
         title="Stock & disponibilité"
-        description="Visualisez uniquement le stock lié à la nouvelle codification V1, sans mélanger les anciens lots legacy."
+        description="Visualisez le stock de balises par lot : générées, disponibles, affectées et installées."
         icon={Warehouse}
         actions={
           <Link
@@ -3293,11 +3293,11 @@ export function OpsStockPage() {
 
         {resource.loading
           || beacons.loading ? (
-          <LoadingState label="Chargement du stock V1…" />
+          <LoadingState label="Chargement du stock…" />
         ) : resource.error
           || beacons.error ? (
           <ErrorState
-            title="Stock V1 indisponible"
+            title="Stock indisponible"
             description={
               resource.error
               || beacons.error
@@ -3716,7 +3716,7 @@ export function OpsBeaconsPage() {
       <PageHeader
         eyebrow="OPS · Parc physique"
         title="Balises & traçabilité"
-        description="Consultez uniquement les balises physiques de la nouvelle codification V1. Les références legacy et digital_only sont exclues de cette vue opérationnelle."
+        description="Consultez les balises physiques : statut, lot, agent et installation. Les balises numériques ne sont pas incluses."
         icon={Eye}
         meta={
           <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-600">
@@ -3728,7 +3728,7 @@ export function OpsBeaconsPage() {
 
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6">
         <MetricCard
-          label="Parc V1 physique"
+          label="Parc physique"
           value={
             formatNumber(
               v1Beacons.length,
@@ -3765,7 +3765,7 @@ export function OpsBeaconsPage() {
           [
             "Actives",
             "active",
-            "Validation Supervisor",
+            "Validation superviseur",
           ],
         ].map(
           ([
@@ -3840,7 +3840,7 @@ export function OpsBeaconsPage() {
 
         <SectionCard
           title="Répartition du parc"
-          description="Lecture rapide des types de balises physiques V1 actuellement suivis."
+          description="Lecture rapide des types de balises physiques suivis."
           icon={Activity}
         >
           <div className="space-y-2">
@@ -3895,7 +3895,7 @@ export function OpsBeaconsPage() {
 
       <SectionCard
         title="Registre opérationnel"
-        description="Recherche locale sur l’ensemble du parc accessible à OPS."
+        description="Recherche sur l’ensemble du parc."
         icon={Boxes}
         actions={
           <button
@@ -4049,7 +4049,7 @@ export function OpsBeaconsPage() {
         </div>
 
         {resource.loading ? (
-          <LoadingState label="Chargement du parc OPS…" />
+          <LoadingState label="Chargement du parc…" />
         ) : resource.error ? (
           <ErrorState
             title="Parc indisponible"
@@ -4315,7 +4315,7 @@ export function OpsExportsPage() {
       <PageHeader
         eyebrow="OPS · Documents"
         title="Documents & exports opérationnels"
-        description="Préparez les supports QR des lots V1 physiques : planches PDF, fichiers PNG et manifeste CSV, sans inclure les anciennes codifications."
+        description="Préparez les supports QR des lots : planches PDF, fichiers PNG et liste CSV."
         icon={FileText}
         meta={
           <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-600">
@@ -4347,7 +4347,7 @@ export function OpsExportsPage() {
               beaconTotal,
             )
           }
-          detail="Balises V1 physiques des lots suivis"
+          detail="Balises des lots suivis"
           icon={PackageOpen}
           accent="violet"
         />
@@ -4428,7 +4428,7 @@ export function OpsExportsPage() {
 
       <SectionCard
         title="Lots & disponibilité des QR"
-        description="Choisissez un lot V1 physique et lancez uniquement l’export nécessaire."
+        description="Choisissez un lot et lancez l’export dont vous avez besoin."
         icon={FileText}
         actions={
           <button
@@ -4462,7 +4462,7 @@ export function OpsExportsPage() {
 
         {resource.loading
           || beacons.loading ? (
-          <LoadingState label="Chargement des exports V1…" />
+          <LoadingState label="Chargement des exports…" />
         ) : resource.error
           || beacons.error ? (
           <ErrorState
@@ -4646,7 +4646,7 @@ export function OpsExportsPage() {
         ) : (
           <EmptyState
             title="Aucun lot exportable"
-            description="Les lots V1 physiques disposant de balises apparaîtront ici."
+            description="Les lots disposant de balises apparaîtront ici."
           />
         )}
       </SectionCard>

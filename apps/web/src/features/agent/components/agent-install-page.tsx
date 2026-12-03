@@ -934,7 +934,7 @@ export function AgentInstallPage() {
             !== GPS_MAX_ACCURACY_M
           ) {
             setLoadError(
-              "Le contrat GPS de cette intervention n’est pas compatible avec Agent V1.",
+              "Cette intervention n’est pas compatible avec cette version de l’application. Mettez l’application à jour ou contactez votre superviseur.",
             );
 
             return;

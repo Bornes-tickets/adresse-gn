@@ -923,7 +923,7 @@ export function AdminBeaconsPage() {
       });
 
       setSuccess(
-        `${formatNumber(quantity)} numéro(s) Adresse GN ont été générés et réservés. Ils restent au statut Générée jusqu’à leur prise en charge physique par OPS.`,
+        `${formatNumber(quantity)} numéro(s) Adresse GN ont été générés et réservés. Ils restent au statut Générée jusqu’à leur prise en charge par l’équipe OPS.`,
       );
 
       setConfirmationOpen(
@@ -1084,7 +1084,7 @@ export function AdminBeaconsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Référentiel national · V1"
+        eyebrow="Référentiel national"
         title="Balises Adresse GN"
         description="Générez les numéros nationaux, suivez leur progression et gardez une séparation stricte entre identité numérique et disponibilité physique."
         icon={Hash}
@@ -1126,7 +1126,7 @@ export function AdminBeaconsPage() {
         <div className="animate-in fade-in slide-in-from-top-2 duration-200">
         <SectionCard
           title="Nouveau lot de balises"
-          description="Réserver une série de numéros nationaux V1. Aucun stock physique n’est créé à cette étape."
+          description="Réserver une série de numéros nationaux. Aucun stock physique n’est créé à cette étape."
           icon={PackagePlus}
           actions={
             <button
@@ -1588,7 +1588,7 @@ export function AdminBeaconsPage() {
             {
               key: "assigned",
               label: "Affectée",
-              description: "Le Supervisor associe une balise disponible.",
+              description: "Le superviseur associe une balise disponible.",
             },
             {
               key: "planned",
@@ -1603,7 +1603,7 @@ export function AdminBeaconsPage() {
             {
               key: "active",
               label: "Active",
-              description: "Le Supervisor valide l’installation.",
+              description: "Le superviseur valide l’installation.",
             },
           ]}
         />

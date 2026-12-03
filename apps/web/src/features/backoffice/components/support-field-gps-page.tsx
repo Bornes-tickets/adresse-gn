@@ -884,7 +884,7 @@ export function SupportFieldGpsPage() {
 
           <div className="rounded-xl border bg-muted/40 px-3 py-2 text-xs">
             <div className="font-semibold">
-              {identity.full_name ?? "Back-office"}
+              {identity.full_name ?? "Équipe Adresse GN"}
             </div>
             <div className="text-muted-foreground">
               {identity.role}

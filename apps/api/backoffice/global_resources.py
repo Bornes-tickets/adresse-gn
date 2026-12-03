@@ -1528,40 +1528,126 @@ def _serialize(value):
     return value
 
 
+COLUMN_LABELS = {
+    "id": "Identifiant",
+    "public_number": "Numéro",
+    "full_name": "Nom",
+    "name": "Nom",
+    "client_name": "Client",
+    "client_email": "E-mail",
+    "client_phone": "Téléphone",
+    "email": "E-mail",
+    "phone": "Téléphone",
+    "agent_name": "Agent",
+    "assigned_agent": "Agent affecté",
+    "agent_badge": "Badge",
+    "zone_name": "Zone",
+    "commune_name": "Commune",
+    "address_name": "Adresse",
+    "address_status": "État de l’adresse",
+    "address_hint": "Repère",
+    "created_at": "Créé le",
+    "updated_at": "Mis à jour le",
+    "installed_at": "Installé le",
+    "validated_at": "Validé le",
+    "uninstalled_at": "Retiré le",
+    "completed_at": "Terminé le",
+    "scheduled_at": "Planifié le",
+    "scheduled_date": "Date prévue",
+    "activity_at": "Dernière activité",
+    "status": "Statut",
+    "category": "Type",
+    "role": "Rôle",
+    "active": "Actif",
+    "numbering_version": "Codification",
+    "commune_code_at_issue": "Code commune",
+    "national_id": "Identifiant national",
+    "check_digit": "Clé",
+    "lot_code": "Lot",
+    "lot_status": "Statut du lot",
+    "beacon_status": "Statut de la balise",
+    "beacon_category": "Type de balise",
+    "installation_status": "Statut de l’installation",
+    "validation_status": "Contrôle",
+    "purchase_order_status": "Statut de la commande",
+    "purchase_order_amount_ttc": "Montant commande (TTC)",
+    "invoice_amount_ttc": "Montant facture (TTC)",
+    "order_ref": "Commande",
+    "offre": "Offre",
+    "offre_label": "Offre",
+    "supplier_name": "Fournisseur",
+    "legacy_supplier": "Fournisseur",
+    "accuracy_m": "Précision (m)",
+    "gps_lat": "Latitude",
+    "gps_lng": "Longitude",
+    "position_check": "Position",
+    "position_check_distance_m": "Écart (m)",
+    "note": "Note",
+    "notes": "Note",
+    "reporter_name": "Déclarant",
+    "reporter_phone": "Téléphone du déclarant",
+    "reporter_email": "E-mail du déclarant",
+    "requester_name": "Demandeur",
+    "requester_phone": "Téléphone du demandeur",
+    "requester_email": "E-mail du demandeur",
+    "reviewed_by": "Traité par",
+    "decided_by_name": "Décidé par",
+    "actor_name": "Auteur",
+    "uploaded_by": "Déposé par",
+    "module": "Module",
+    "metric": "Indicateur",
+    "valeur": "Valeur",
+    "niveau": "Niveau",
+    "parent_name": "Rattachement",
+    "administrative_type": "Type de zone",
+    "commandes": "Commandes",
+    "installations": "Installations",
+    "actifs": "Actifs",
+    "balises_total": "Balises",
+    "derniere_installation": "Dernière installation",
+    "montant_commandes_gnf": "Montant des commandes (GNF)",
+    "taux_consommation": "Taux de consommation",
+    "quantity_ordered": "Quantité commandée",
+    "quantity_generated": "Quantité générée",
+    "quantity_available": "Quantité disponible",
+    "quantity_assigned": "Quantité affectée",
+    "quantity_installed": "Quantité installée",
+    "quantity_active": "Quantité active",
+    "quantity_cancelled": "Quantité annulée",
+    "quantity_suspended": "Quantité suspendue",
+    "quantity_remaining": "Quantité restante",
+    "quantity_received_total": "Total reçu",
+    "quantity_accepted_total": "Total accepté",
+    "delivery_count": "Livraisons",
+    "delivery_received_at": "Reçu le",
+    "lot_received_at": "Lot reçu le",
+    "qr_disponibles": "QR disponibles",
+    "photo_url": "Photo",
+    "stat_code": "Code",
+    "total": "Total",
+}
+
+
 def _column_label(
     key: str,
 ) -> str:
-    labels = {
-        "id": "ID",
-        "public_number": "Numéro",
-        "full_name": "Nom",
-        "client_name": "Client",
-        "client_email": "Email",
-        "client_phone": "Téléphone",
-        "agent_name": "Agent",
-        "agent_badge": "Badge",
-        "zone_name": "Zone",
-        "commune_name": "Commune",
-        "address_name": "Adresse",
-        "created_at": "Créé le",
-        "updated_at": "Mis à jour",
-        "installed_at": "Installé le",
-        "validated_at": "Validé le",
-        "status": "Statut",
-        "category": "Type",
-        "numbering_version": "Codification",
-        "commune_code_at_issue": "Code commune",
-        "national_id": "Identifiant national",
-        "check_digit": "Clé",
-        "lot_code": "Lot",
-    }
+    if key in COLUMN_LABELS:
+        return COLUMN_LABELS[key]
 
-    return labels.get(
-        key,
-        key.replace(
-            "_",
-            " ",
-        ).strip().capitalize(),
+    return key.replace(
+        "_",
+        " ",
+    ).strip().capitalize()
+
+
+def _column_hidden(
+    key: str,
+) -> bool:
+    """Colonnes purement techniques : masquées à l'écran, mais conservées dans les données."""
+    return (
+        key == "id"
+        or key.endswith("_id")
+        or key == "record_kind"
     )
 
 
@@ -1596,12 +1682,19 @@ def assert_resource_access(
         )
 
 
+EXPORT_MAX_ROWS = 5000
+
+
 def list_resource_data(
     resource: str,
     *,
     q: str = "",
     page: int = 1,
     page_size: int = 25,
+    sort: str = "",
+    direction: str = "asc",
+    status_filter: str = "",
+    export: bool = False,
 ) -> dict:
     config = RESOURCE_CONFIGS.get(
         resource
@@ -1618,7 +1711,7 @@ def list_resource_data(
     )
 
     page_size = min(
-        PAGE_SIZE_MAX,
+        EXPORT_MAX_ROWS if export else PAGE_SIZE_MAX,
         max(
             1,
             int(page_size),
@@ -1629,29 +1722,77 @@ def list_resource_data(
         q or ""
     ).strip()
 
-    where_sql = ""
-    where_params = []
-
-    if query:
-        where_sql = (
-            "WHERE "
-            "row_to_json(resource_rows)::text "
-            "ILIKE %s"
-        )
-
-        where_params = [
-            f"%{query}%"
-        ]
-
     base_sql = (
         config["sql"]
         .strip()
         .rstrip(";")
     )
 
+    # Colonnes réellement renvoyées par la requête (sert à valider le tri et le filtre).
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"SELECT * FROM ({base_sql}) AS probe LIMIT 0"
+        )
+
+        available_columns = [
+            description[0]
+            for description
+            in cursor.description
+        ]
+
+    conditions = []
+    where_params = []
+
+    if query:
+        conditions.append(
+            "row_to_json(resource_rows)::text ILIKE %s"
+        )
+
+        where_params.append(
+            f"%{query}%"
+        )
+
+    clean_status = str(
+        status_filter or ""
+    ).strip()
+
+    if clean_status and "status" in available_columns:
+        conditions.append(
+            "resource_rows.status::text = %s"
+        )
+
+        where_params.append(
+            clean_status
+        )
+
+    where_sql = (
+        "WHERE " + " AND ".join(conditions)
+        if conditions
+        else ""
+    )
+
     order_by = config[
         "order_by"
     ]
+
+    clean_sort = str(
+        sort or ""
+    ).strip()
+
+    if clean_sort in available_columns:
+        way = (
+            "DESC"
+            if str(direction).lower() == "desc"
+            else "ASC"
+        )
+
+        # Le tri choisi passe en premier ; l'ordre par défaut reste le départage stable.
+        order_by = (
+            f'resource_rows."{clean_sort}" {way} NULLS LAST, '
+            + order_by
+        )
+    else:
+        clean_sort = ""
 
     count_sql = f"""
         WITH resource_rows AS (
@@ -1718,12 +1859,42 @@ def list_resource_data(
             in cursor.fetchall()
         ]
 
+    facets = []
+
+    if "status" in available_columns:
+        with connection.cursor() as cursor:
+            cursor.execute(
+                f"""
+                WITH resource_rows AS (
+                    {base_sql}
+                )
+                SELECT status::text, COUNT(*)
+                FROM resource_rows
+                WHERE status IS NOT NULL
+                GROUP BY status
+                ORDER BY COUNT(*) DESC, status
+                LIMIT 12
+                """
+            )
+
+            facets = [
+                {
+                    "value": value,
+                    "count": int(count),
+                }
+                for value, count
+                in cursor.fetchall()
+            ]
+
     return {
         "resource": resource,
         "columns": [
             {
                 "key": key,
                 "label": _column_label(
+                    key
+                ),
+                "hidden": _column_hidden(
                     key
                 ),
             }
@@ -1733,4 +1904,12 @@ def list_resource_data(
         "total": total,
         "page": page,
         "page_size": page_size,
+        "sort": clean_sort,
+        "direction": (
+            "desc"
+            if str(direction).lower() == "desc"
+            else "asc"
+        ),
+        "status_filter": clean_status,
+        "status_facets": facets,
     }

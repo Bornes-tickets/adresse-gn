@@ -791,10 +791,10 @@ export function SupervisorDashboardPage() {
       />
 
       {loading ? (
-        <LoadingState label="Chargement du pilotage Supervisor…" />
+        <LoadingState label="Chargement du pilotage…" />
       ) : error ? (
         <ErrorState
-          title="Pilotage Supervisor indisponible"
+          title="Pilotage indisponible"
           description={error}
           onRetry={
             refreshAll
@@ -933,7 +933,7 @@ export function SupervisorDashboardPage() {
                   label:
                     "Contrôle QC",
                   description:
-                    "Validation Supervisor.",
+                    "Validation superviseur.",
                   state:
                     qcPending
                       ? "current"
@@ -1028,7 +1028,7 @@ export function SupervisorDashboardPage() {
 
             <SectionCard
               title="Lecture opérationnelle"
-              description="Le Supervisor commence là où OPS s’arrête."
+              description="Le superviseur reprend là où l’équipe OPS s’arrête."
               icon={ShieldCheck}
             >
               <div className="space-y-3 text-sm leading-6 text-slate-600">
@@ -1125,7 +1125,7 @@ export function SupervisorAvailableBeaconsPage() {
       <PageHeader
         eyebrow="Supervision · Stock terrain"
         title="Balises disponibles"
-        description="Stock physique V1 reçu par OPS et prêt à être affecté. L’action Affecter reste visible sans défilement horizontal."
+        description="Stock physique reçu par l’équipe OPS et prêt à être affecté à un agent."
         icon={Boxes}
         actions={
           <RefreshButton
@@ -1164,7 +1164,7 @@ export function SupervisorAvailableBeaconsPage() {
         ) : resource.error
           || actionCatalog.error ? (
           <ErrorState
-            title="Stock Supervisor indisponible"
+            title="Stock indisponible"
             description={
               resource.error
               || actionCatalog.error
@@ -1314,7 +1314,7 @@ export function SupervisorAvailableBeaconsPage() {
         ) : (
           <EmptyState
             title="Aucune balise disponible"
-            description="Les balises V1 réceptionnées par OPS avec QC conforme apparaîtront ici."
+            description="Les balises réceptionnées par l’équipe OPS avec contrôle qualité conforme apparaîtront ici."
           />
         )}
       </SectionCard>
@@ -1450,7 +1450,7 @@ export function SupervisorAssignmentsPage() {
       <PageHeader
         eyebrow="Supervision · Affectation"
         title="Affectations terrain"
-        description="Traitez les demandes physiques V1 : choisissez la balise reçue, l’agent puis planifiez l’intervention."
+        description="Traitez les demandes d’installation : choisissez la balise reçue, l’agent, puis planifiez l’intervention."
         icon={UserRoundCheck}
         actions={
           <RefreshButton
@@ -1500,7 +1500,7 @@ export function SupervisorAssignmentsPage() {
       </section>
 
       <SectionCard
-        title="Demandes terrain V1"
+        title="Demandes terrain"
         description="Une seule action principale est mise en avant selon l’état de la demande."
         icon={ClipboardCheck}
       >
@@ -1561,7 +1561,7 @@ export function SupervisorAssignmentsPage() {
         </div>
 
         {resource.loading ? (
-          <LoadingState label="Chargement des affectations V1…" />
+          <LoadingState label="Chargement des affectations…" />
         ) : resource.error
           || actionCatalog.error ? (
           <ErrorState
@@ -1787,7 +1787,7 @@ export function SupervisorAssignmentsPage() {
         ) : (
           <EmptyState
             title="Aucune affectation correspondante"
-            description="Les demandes physiques V1 à traiter apparaîtront ici."
+            description="Les demandes d’installation à traiter apparaîtront ici."
           />
         )}
       </SectionCard>
@@ -1868,7 +1868,7 @@ export function SupervisorPlanningPage() {
       <PageHeader
         eyebrow="Supervision · Organisation terrain"
         title="Planification"
-        description="Pilotez uniquement les interventions déjà affectées. La création manuelle par UUID n’est plus mise en avant."
+        description="Suivez les interventions déjà affectées et leur planification."
         icon={CalendarDays}
         actions={
           <Link
@@ -1907,7 +1907,7 @@ export function SupervisorPlanningPage() {
         />
 
         <MetricCard
-          label="Total suivi V1"
+          label="Total suivi"
           value={
             formatNumber(
               rows.length,
@@ -1942,7 +1942,7 @@ export function SupervisorPlanningPage() {
         </div>
 
         {resource.loading ? (
-          <LoadingState label="Chargement du planning V1…" />
+          <LoadingState label="Chargement du planning…" />
         ) : resource.error
           || actionCatalog.error ? (
           <ErrorState
@@ -2225,7 +2225,7 @@ export function SupervisorInstallationsQcPage() {
       <PageHeader
         eyebrow="Supervision · Installation terrain"
         title="Installations & contrôle QC"
-        description="Contrôlez uniquement les installations de la nouvelle codification V1. Les références legacy restent hors de cet écran opérationnel."
+        description="Contrôlez les installations réalisées par les agents : photo, position GPS et cohérence avec la commune."
         icon={ClipboardCheck}
         actions={
           <ResourceActionButtons
@@ -2286,7 +2286,7 @@ export function SupervisorInstallationsQcPage() {
       </section>
 
       <SectionCard
-        title="Contrôle des installations V1"
+        title="Contrôle des installations"
         description="Photo, GPS, précision, agent et décision QC sans afficher les URLs techniques complètes."
         icon={Camera}
         actions={
@@ -2308,7 +2308,7 @@ export function SupervisorInstallationsQcPage() {
         </div>
 
         {resource.loading ? (
-          <LoadingState label="Chargement des installations V1…" />
+          <LoadingState label="Chargement des installations…" />
         ) : resource.error
           || actionCatalog.error ? (
           <ErrorState
@@ -2552,14 +2552,14 @@ export function SupervisorInstallationsQcPage() {
           </div>
         ) : (
           <EmptyState
-            title="Aucune installation V1 à contrôler"
+            title="Aucune installation à contrôler"
             description="Les installations de la nouvelle codification apparaîtront ici après exécution terrain."
           />
         )}
       </SectionCard>
 
       <SectionCard
-        title="Publication des adresses V1"
+        title="Publication des adresses"
         description="Après validation de la pose : publication explicite des adresses vérifiées."
         icon={ShieldCheck}
         actions={<RefreshButton onClick={refreshAll} />}
@@ -2616,7 +2616,7 @@ export function SupervisorInstallationsQcPage() {
           </div>
         ) : (
           <EmptyState
-            title="Aucune adresse V1 validée à publier"
+            title="Aucune adresse validée à publier"
             description="Les demandes terminées et vérifiées apparaîtront ici."
           />
         )}

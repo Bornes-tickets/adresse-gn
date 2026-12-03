@@ -244,7 +244,32 @@ const STATUS_PRESENTATION: Record<
   unverified: {
     label: "Non vérifiée",
     className: "border-slate-200 bg-slate-100 text-slate-600",
-  },
+  },  approved: { label: "Approuvée", className: "border-emerald-200 bg-emerald-50 text-emerald-700" },
+  rejected: { label: "Refusée", className: "border-rose-200 bg-rose-50 text-rose-700" },
+  refused: { label: "Refusée", className: "border-rose-200 bg-rose-50 text-rose-700" },
+  open: { label: "Ouverte", className: "border-amber-200 bg-amber-50 text-amber-700" },
+  new: { label: "Nouvelle", className: "border-sky-200 bg-sky-50 text-sky-700" },
+  in_progress: { label: "En cours", className: "border-blue-200 bg-blue-50 text-blue-700" },
+  in_review: { label: "En examen", className: "border-violet-200 bg-violet-50 text-violet-700" },
+  reviewing: { label: "En examen", className: "border-violet-200 bg-violet-50 text-violet-700" },
+  resolved: { label: "Résolue", className: "border-emerald-200 bg-emerald-50 text-emerald-700" },
+  closed: { label: "Clôturée", className: "border-slate-200 bg-slate-100 text-slate-600" },
+  completed: { label: "Terminée", className: "border-emerald-200 bg-emerald-50 text-emerald-700" },
+  validated: { label: "Validée", className: "border-emerald-200 bg-emerald-50 text-emerald-700" },
+  confirmed: { label: "Confirmée", className: "border-emerald-200 bg-emerald-50 text-emerald-700" },
+  accepted: { label: "Acceptée", className: "border-emerald-200 bg-emerald-50 text-emerald-700" },
+  draft: { label: "Brouillon", className: "border-slate-200 bg-slate-100 text-slate-600" },
+  published: { label: "Publiée", className: "border-emerald-200 bg-emerald-50 text-emerald-700" },
+  expired: { label: "Expirée", className: "border-slate-200 bg-slate-100 text-slate-600" },
+  uninstalled: { label: "Retirée", className: "border-slate-200 bg-slate-100 text-slate-600" },
+  delivered: { label: "Livrée", className: "border-teal-200 bg-teal-50 text-teal-700" },
+  partial: { label: "Partielle", className: "border-amber-200 bg-amber-50 text-amber-700" },
+  unpaid: { label: "Non payée", className: "border-rose-200 bg-rose-50 text-rose-700" },
+  inactive: { label: "Inactive", className: "border-slate-200 bg-slate-100 text-slate-600" },
+  ok: { label: "Cohérente", className: "border-emerald-200 bg-emerald-50 text-emerald-700" },
+  near: { label: "Proche de la limite", className: "border-amber-200 bg-amber-50 text-amber-700" },
+  outside: { label: "Hors commune", className: "border-rose-200 bg-rose-50 text-rose-700" },
+  unknown: { label: "Non contrôlée", className: "border-slate-200 bg-slate-100 text-slate-600" },
 };
 
 
@@ -262,7 +287,10 @@ export function StatusBadge({
 
   const presentation =
     STATUS_PRESENTATION[normalized] ?? {
-      label: normalized || "—",
+      label: normalized
+        ? normalized.charAt(0).toUpperCase()
+          + normalized.slice(1).replace(/_/g, " ")
+        : "—",
       className:
         "border-slate-200 bg-slate-100 text-slate-700",
     };

@@ -921,6 +921,7 @@ export function getBackofficeRoleDashboard(
 export type BackofficeResourceColumn = {
   key: string;
   label: string;
+  hidden?: boolean;
 };
 
 
@@ -933,6 +934,13 @@ export type BackofficeResourceResponse = {
   total: number;
   page: number;
   page_size: number;
+  sort?: string;
+  direction?: "asc" | "desc";
+  status_filter?: string;
+  status_facets?: Array<{
+    value: string;
+    count: number;
+  }>;
 };
 
 
@@ -943,11 +951,28 @@ export function listBackofficeResource(
     page?: number;
     pageSize?: number;
     query?: string;
+    sort?: string;
+    direction?: "asc" | "desc";
+    status?: string;
+    exportAll?: boolean;
   },
   signal?: AbortSignal,
 ) {
   const params =
     new URLSearchParams();
+
+  if(input.sort){
+    params.set("sort", input.sort);
+    params.set("direction", input.direction ?? "asc");
+  }
+
+  if(input.status){
+    params.set("status", input.status);
+  }
+
+  if(input.exportAll){
+    params.set("export", "1");
+  }
 
   params.set(
     "page",

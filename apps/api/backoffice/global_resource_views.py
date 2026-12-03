@@ -83,6 +83,24 @@ class BackofficeResourceListView(APIView):
                 ),
                 page=page,
                 page_size=page_size,
+                sort=request.query_params.get(
+                    "sort",
+                    "",
+                ),
+                direction=request.query_params.get(
+                    "direction",
+                    "asc",
+                ),
+                status_filter=request.query_params.get(
+                    "status",
+                    "",
+                ),
+                export=(
+                    request.query_params.get(
+                        "export",
+                        "",
+                    ) == "1"
+                ),
             ),
             status=status.HTTP_200_OK,
         )
