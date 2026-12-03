@@ -1568,7 +1568,7 @@ export function OpsDashboardPage() {
         icon={Warehouse}
         meta={
           <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-600">
-            Nouvelle codification V1 physique uniquement
+            Balises physiques
           </span>
         }
         actions={
@@ -1646,7 +1646,7 @@ export function OpsDashboardPage() {
           }
           detail={`${formatNumber(
             stock.total,
-          )} lot(s) V1 suivi(s)`}
+          )} lot(s) suivi(s)`}
           icon={CheckCircle2}
           accent="brand"
         />
@@ -1827,7 +1827,7 @@ export function OpsDashboardPage() {
           </div>
 
           <div className="mt-4 rounded-2xl border border-teal-100 bg-teal-50/70 p-4 text-xs leading-5 text-teal-900">
-            Les montants sont calculés uniquement sur les lots V1 physiques suivis par OPS.
+            Les montants sont calculés sur les lots suivis par l’équipe OPS.
           </div>
         </SectionCard>
       </section>
@@ -2000,7 +2000,7 @@ export function OpsDashboardPage() {
             </p>
 
             <p className="mt-2 text-sm leading-6 text-slate-600">
-              balise(s) disponible(s) après réception physique et QC conforme. L’affectation à une demande, la planification et l’agent relèvent ensuite du Supervisor.
+              balise(s) disponible(s) après réception physique et QC conforme. L’affectation à une demande, la planification et l’agent relèvent ensuite du superviseur.
             </p>
           </div>
         </SectionCard>
@@ -3098,7 +3098,7 @@ export function OpsStockPage() {
           }
           detail={`${formatNumber(
             v1StockItems.length,
-          )} lot(s) V1`}
+          )} lot(s)`}
           icon={Boxes}
           accent="brand"
         />
@@ -3150,7 +3150,7 @@ export function OpsStockPage() {
           }
           detail={`${formatNumber(
             v1StockItems.length,
-          )} lot(s) V1 physique(s)`}
+          )} lot(s) physique(s)`}
           icon={CheckCircle2}
           accent="brand"
         />
@@ -3721,7 +3721,7 @@ export function OpsBeaconsPage() {
         meta={
           <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-600">
             <ShieldCheck className="h-3.5 w-3.5" />
-            V1 uniquement · CCCCC-NNNNNNNN-C
+            Format du numéro : CCCCC-NNNNNNNN-C
           </span>
         }
       />
@@ -3889,7 +3889,7 @@ export function OpsBeaconsPage() {
           OPS peut observer toute la progression du parc, mais ne choisit ni la demande bénéficiaire, ni l’agent, ni la planification terrain. Dès qu’une balise est
           {" "}
           <strong>Disponible</strong>
-          , la responsabilité opérationnelle passe au Supervisor.
+          , la responsabilité opérationnelle passe au superviseur.
         </p>
       </div>
 
@@ -4320,7 +4320,7 @@ export function OpsExportsPage() {
         meta={
           <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-600">
             <ShieldCheck className="h-3.5 w-3.5" />
-            V1 physique uniquement
+            Balises physiques
           </span>
         }
       />

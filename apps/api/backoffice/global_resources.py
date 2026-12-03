@@ -85,6 +85,11 @@ RESOURCE_ROLES = {
         "admin",
         "super_admin",
     },
+    "supervisor_agents": {
+        "supervisor",
+        "admin",
+        "super_admin",
+    },
     "supervisor_planning": {
         "supervisor",
         "admin",
@@ -656,6 +661,77 @@ RESOURCE_CONFIGS = {
                 AND b.status = 'available'
                 AND b.assigned_agent_id IS NULL
                 AND b.category <> 'digital_only'
+        """,
+    },
+    "supervisor_agents": {
+        "order_by": (
+            "active DESC, "
+            "en_retard DESC, "
+            "interventions_en_cours DESC, "
+            "badge_number ASC"
+        ),
+        "sql": """
+            SELECT
+                ag.id::text AS id,
+                ag.badge_number,
+                p.full_name,
+                p.phone,
+                c.name AS zone_name,
+                ag.active,
+                (
+                    SELECT COUNT(*)
+                    FROM public.pending_installations pi
+                    WHERE pi.assigned_agent_id = ag.id
+                      AND pi.status IN ('assigned', 'planned')
+                )::integer AS interventions_en_cours,
+                (
+                    SELECT COUNT(*)
+                    FROM public.pending_installations pi
+                    WHERE pi.assigned_agent_id = ag.id
+                      AND pi.status IN ('assigned', 'planned')
+                      AND pi.scheduled_at IS NOT NULL
+                      AND pi.scheduled_at < now()
+                )::integer AS en_retard,
+                (
+                    SELECT COUNT(*)
+                    FROM public.installations i
+                    WHERE i.agent_id = ag.id
+                      AND i.uninstalled_at IS NULL
+                      AND i.installed_at >= now() - interval '7 days'
+                )::integer AS poses_7_jours,
+                (
+                    SELECT COUNT(*)
+                    FROM public.installations i
+                    WHERE i.agent_id = ag.id
+                      AND i.uninstalled_at IS NULL
+                      AND i.installed_at >= now() - interval '30 days'
+                )::integer AS poses_30_jours,
+                (
+                    SELECT ROUND(AVG(i.accuracy_m)::numeric, 1)
+                    FROM public.installations i
+                    WHERE i.agent_id = ag.id
+                      AND i.uninstalled_at IS NULL
+                      AND i.installed_at >= now() - interval '30 days'
+                ) AS precision_moyenne_m,
+                (
+                    SELECT COUNT(*)
+                    FROM public.installations i
+                    JOIN public.addresses a
+                      ON a.beacon_id = i.beacon_id
+                    WHERE i.agent_id = ag.id
+                      AND i.uninstalled_at IS NULL
+                      AND a.position_check = 'outside'
+                )::integer AS positions_hors_commune,
+                (
+                    SELECT MAX(i.installed_at)
+                    FROM public.installations i
+                    WHERE i.agent_id = ag.id
+                ) AS derniere_installation
+            FROM public.agents ag
+            LEFT JOIN public.profiles p
+                ON p.id = ag.id
+            LEFT JOIN public.communes c
+                ON c.id = ag.zone_id
         """,
     },
     "supervisor_installations": {
@@ -1625,6 +1701,12 @@ COLUMN_LABELS = {
     "photo_url": "Photo",
     "stat_code": "Code",
     "total": "Total",
+    "interventions_en_cours": "Interventions en cours",
+    "en_retard": "En retard",
+    "poses_7_jours": "Poses (7 jours)",
+    "poses_30_jours": "Poses (30 jours)",
+    "precision_moyenne_m": "Précision moyenne (30 j)",
+    "positions_hors_commune": "Hors commune",
 }
 
 

@@ -50,6 +50,10 @@ SPACE_NAVIGATION = {
             "label": "Planification",
         },
         {
+            "href": "/supervisor/agents",
+            "label": "Agents",
+        },
+        {
             "href": "/supervisor/installations",
             "label": "Installations / QC",
         },

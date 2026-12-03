@@ -750,6 +750,33 @@ export function SupervisorDashboardPage() {
         ) === "validated",
     ).length;
 
+  const now = Date.now();
+
+  const overdueRows =
+    dispatchRows
+      .filter((row) => {
+        const status = asString(row.status);
+        const when = Date.parse(asString(row.scheduled_at));
+
+        return (
+          (status === "assigned" || status === "planned")
+          && !Number.isNaN(when)
+          && when < now
+        );
+      })
+      .sort(
+        (left, right) =>
+          Date.parse(asString(left.scheduled_at))
+          - Date.parse(asString(right.scheduled_at)),
+      );
+
+  const outsideCount =
+    qcRows.filter(
+      (row) =>
+        asString(row.validation_status) === "pending"
+        && asString(row.position_check) === "outside",
+    ).length;
+
 
   function refreshAll() {
     available.refresh();
@@ -785,7 +812,7 @@ export function SupervisorDashboardPage() {
         }
         meta={
           <span className="inline-flex items-center gap-2 rounded-full border border-violet-200 bg-violet-50 px-3 py-1.5 text-xs font-semibold text-violet-800">
-            Nouvelle codification V1 uniquement
+            Balises physiques
           </span>
         }
       />
@@ -802,7 +829,7 @@ export function SupervisorDashboardPage() {
         />
       ) : (
         <>
-          <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
+          <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-6">
             <MetricCard
               label="Balises disponibles"
               value={
@@ -864,11 +891,23 @@ export function SupervisorDashboardPage() {
               icon={ClipboardCheck}
               accent="rose"
             />
+
+            <MetricCard
+              label="En retard"
+              value={formatNumber(overdueRows.length)}
+              detail={
+                overdueRows.length > 0
+                  ? "Date prévue dépassée"
+                  : "Aucune intervention en retard"
+              }
+              icon={AlertTriangle}
+              accent={overdueRows.length > 0 ? "rose" : "teal"}
+            />
           </section>
 
           <SectionCard
             title="Chaîne terrain"
-            description="Chaque étape a désormais son écran et son action principale."
+            description="Chaque étape a son écran et son action principale."
             icon={Activity}
           >
             <WorkflowStepper
@@ -1027,39 +1066,75 @@ export function SupervisorDashboardPage() {
             </SectionCard>
 
             <SectionCard
-              title="Lecture opérationnelle"
-              description="Le superviseur reprend là où l’équipe OPS s’arrête."
+              title="Points d’attention"
+              description="Ce qui demande votre décision en priorité."
               icon={ShieldCheck}
             >
-              <div className="space-y-3 text-sm leading-6 text-slate-600">
-                <p className="rounded-xl bg-slate-50 p-3">
-                  <strong className="text-slate-900">
-                    OPS
-                  </strong>
-                  {" "}
-                  libère le stock après réception et QC fournisseur.
-                </p>
+              <div className="space-y-3 text-sm">
+                {overdueRows.length === 0 && outsideCount === 0 ? (
+                  <p className="rounded-xl bg-emerald-50 p-3 font-medium text-emerald-800">
+                    Rien d’urgent : aucune intervention en retard, aucune position à vérifier.
+                  </p>
+                ) : null}
 
-                <p className="rounded-xl bg-slate-50 p-3">
-                  <strong className="text-slate-900">
-                    Supervisor
-                  </strong>
-                  {" "}
-                  rattache ensuite une balise disponible à une demande physique et à un agent.
-                </p>
+                {overdueRows.length > 0 ? (
+                  <div className="rounded-xl border border-rose-200 bg-rose-50/60 p-3">
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="font-semibold text-rose-800">
+                        {formatNumber(overdueRows.length)} intervention{overdueRows.length > 1 ? "s" : ""} en retard
+                      </p>
 
-                <p className="rounded-xl bg-slate-50 p-3">
-                  La planification vient
-                  {" "}
-                  <strong className="text-slate-900">
-                    après l’affectation
-                  </strong>
-                  , jamais avant.
-                </p>
+                      <Link href="/supervisor/planning" className="text-xs font-semibold text-rose-700 hover:underline">
+                        Replanifier
+                      </Link>
+                    </div>
 
-                <p className="rounded-xl bg-slate-50 p-3">
-                  Le contrôle QC terrain ne présente plus les références legacy dans l’espace de travail V1.
-                </p>
+                    <ul className="mt-2 space-y-1 text-xs text-slate-700">
+                      {overdueRows.slice(0, 5).map((row) => {
+                        const days = Math.max(
+                          1,
+                          Math.floor((now - Date.parse(asString(row.scheduled_at))) / 86400000),
+                        );
+
+                        return (
+                          <li key={asString(row.id)} className="flex justify-between gap-3">
+                            <span className="truncate">
+                              <strong>{asString(row.public_number) || "Balise"}</strong>
+                              {" · "}
+                              {asString(row.agent_name) || asString(row.agent_badge) || "Agent non renseigné"}
+                            </span>
+
+                            <span className="shrink-0 text-rose-700">
+                              {days} jour{days > 1 ? "s" : ""} de retard
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                ) : null}
+
+                {outsideCount > 0 ? (
+                  <Link
+                    href="/supervisor/installations"
+                    className="block rounded-xl border border-amber-200 bg-amber-50/70 p-3 transition hover:bg-amber-50"
+                  >
+                    <p className="font-semibold text-amber-900">
+                      {formatNumber(outsideCount)} pose{outsideCount > 1 ? "s" : ""} hors de la commune attendue
+                    </p>
+                    <p className="mt-1 text-xs text-amber-800">
+                      À vérifier avant validation : la position GPS ne correspond pas à la commune de la commande.
+                    </p>
+                  </Link>
+                ) : null}
+
+                <Link
+                  href="/supervisor/agents"
+                  className="flex items-center justify-between rounded-xl bg-slate-50 p-3 font-medium text-slate-700 transition hover:bg-slate-100"
+                >
+                  Charge et production de chaque agent
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
               </div>
             </SectionCard>
           </section>
@@ -2144,8 +2219,18 @@ export function SupervisorInstallationsQcPage() {
 
   const rows =
     useMemo(
-      () =>
-        searchRows(
+      () => {
+        // Les poses à vérifier d'abord : hors commune, puis proches de la limite.
+        const priority = (row: Record<string, unknown>) =>
+          asString(row.validation_status) !== "pending"
+            ? 3
+            : asString(row.position_check) === "outside"
+              ? 0
+              : asString(row.position_check) === "near"
+                ? 1
+                : 2;
+
+        return searchRows(
           qcRows,
           query,
           [
@@ -2155,7 +2240,15 @@ export function SupervisorInstallationsQcPage() {
             "agent_name",
             "validation_status",
           ],
-        ),
+        )
+          .map((row, index) => ({ row, index }))
+          .sort(
+            (left, right) =>
+              priority(left.row) - priority(right.row)
+              || left.index - right.index,
+          )
+          .map((entry) => entry.row);
+      },
       [
         qcRows,
         query,
@@ -2507,7 +2600,7 @@ export function SupervisorInstallationsQcPage() {
                             : "text-emerald-700",
                         ].join(" ")}
                         >
-                          Contrôle Supervisor
+                          Contrôle superviseur
                         </p>
 
                         {pendingQc ? (

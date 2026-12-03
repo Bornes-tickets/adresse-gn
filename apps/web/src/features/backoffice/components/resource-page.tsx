@@ -109,7 +109,7 @@ function plainText(key: string, value: unknown): string {
       return `${text} GNF`;
     }
 
-    if (/(^|_)(accuracy_m|distance_m)$/.test(key)) {
+    if (/(^|_)(accuracy_m|distance_m|moyenne_m)$/.test(key)) {
       return `${text} m`;
     }
 
