@@ -90,11 +90,30 @@ URBAN_SLOWDOWN = {"car": _env_factor("VIAGO_URBAN_FACTOR_CAR", 1.15),
                   "motorcycle": _env_factor("VIAGO_URBAN_FACTOR_MOTORCYCLE", 1.1)}
 
 
+# Les vitesses de base du graphe sont tres prudentes sur les routes correctes (nationales, primaires, secondaires) :
+# les temps hors ville etaient trop longs. Majoration des vitesses >= 30 km/h (plafonnee), ESTIMATION seulement.
+# Reglable : VIAGO_ROAD_SPEED_BOOST (1.0 = aucune majoration), VIAGO_ROAD_SPEED_CAP (km/h).
+def _road_boost(speed_kmh):
+    import os
+    if speed_kmh is None or not math.isfinite(speed_kmh) or speed_kmh < 30.0:
+        return speed_kmh
+    try:
+        boost = float(os.environ.get("VIAGO_ROAD_SPEED_BOOST", "1.2"))
+        cap = float(os.environ.get("VIAGO_ROAD_SPEED_CAP", "80"))
+    except ValueError:
+        return speed_kmh
+    if not (1.0 <= boost <= 2.0) or not (30.0 <= cap <= 130.0):
+        return speed_kmh
+    return min(speed_kmh * boost, max(cap, speed_kmh))
+
+
 def _effective_speed(profile, speed_kmh, car_speed_kmh):
     """Une moto n'est jamais supposee plus lente qu'une voiture sur la meme route (hypothese d'estimation)."""
     if profile == "motorcycle" and car_speed_kmh is not None and math.isfinite(car_speed_kmh) and car_speed_kmh > 0:
-        return max(speed_kmh, car_speed_kmh) if speed_kmh is not None else car_speed_kmh
-    return speed_kmh
+        speed = max(speed_kmh, car_speed_kmh) if speed_kmh is not None else car_speed_kmh
+    else:
+        speed = speed_kmh
+    return _road_boost(speed) if profile in ("car", "motorcycle") else speed
 
 
 # Heures de pointe (Conakry = UTC+0) : ralentissement supplementaire, ESTIMATION seulement.
