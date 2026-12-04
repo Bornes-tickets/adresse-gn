@@ -21,3 +21,15 @@ teste `/api/health/` → **retour arrière automatique** si la santé échoue.
 - Les fichiers présents sur le serveur mais absents de Git ne sont pas supprimés (déploiement non destructif).
 - Si `requirements.txt` change, le script le signale : installer les dépendances à la main.
 - Les migrations SQL (`supabase/migrations`) restent appliquées séparément.
+
+# Déploiement de l'application web (Viago sur le serveur)
+
+Le service `viago-web` (dossier `/srv/viago-web/app`) est celui que charge l'application Android Viago DEV
+(`https://viago-vps.tail2e1adc.ts.net/viago`). Un changement local n'y apparaît qu'après déploiement.
+
+1. Commitez les fichiers modifiés.
+2. `.\infra\deploy\deploy-web.ps1 -Files apps/web/src/app/viago/viago-place-sheet.tsx` (liste explicite des fichiers).
+
+Le script envoie uniquement ces fichiers (depuis Git), sauvegarde les versions en place et le build précédent,
+reconstruit Next.js (quelques minutes), redémarre `viago-web` et **revient en arrière tout seul** en cas d'échec.
+Sauvegardes : `/root/backups/web/`. Historique : `/srv/viago-web/deploy-history.log`.
