@@ -75,7 +75,19 @@ WHERE e.edge_id = %s
 # sans aucun ralentissement. Sur les routes lentes (rues urbaines), la duree affichee est majoree.
 # Ne change JAMAIS le choix de l'itineraire (les couts de routage restent inchanges). VIAGO_URBAN_SLOWDOWN=0 coupe.
 URBAN_SPEED_MAX_KMH = 50.0
-URBAN_SLOWDOWN = {"car": 1.5, "motorcycle": 1.3}
+# Reglable sans modifier le code : VIAGO_URBAN_FACTOR_CAR / VIAGO_URBAN_FACTOR_MOTORCYCLE (ex. 1.15). Les vitesses de base
+# sont deja prudentes (voir infra/ops/inspect-speeds.py) : la majoration urbaine ne doit pas s'y ajouter trop fortement.
+def _env_factor(name: str, default: float) -> float:
+    import os
+    try:
+        value = float(os.environ.get(name, default))
+        return value if 1.0 <= value <= 3.0 else default
+    except (TypeError, ValueError):
+        return default
+
+
+URBAN_SLOWDOWN = {"car": _env_factor("VIAGO_URBAN_FACTOR_CAR", 1.15),
+                  "motorcycle": _env_factor("VIAGO_URBAN_FACTOR_MOTORCYCLE", 1.1)}
 
 
 def _effective_speed(profile, speed_kmh, car_speed_kmh):
