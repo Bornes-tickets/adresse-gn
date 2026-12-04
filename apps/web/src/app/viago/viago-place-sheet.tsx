@@ -1,7 +1,7 @@
 "use client";
 // Fiche d'un lieu Adresse GN (façon Google Maps) : statut ouvert/fermé, horaires, téléphone, numéro, itinéraire.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BadgeCheck, ChevronDown, Clock, Copy, Navigation, Phone, Share2, X } from "lucide-react";
+import { BadgeCheck, ChevronDown, Clock, Copy, MessageCircle, Navigation, Phone, Share2, X } from "lucide-react";
 import { computeOpenState, hoursRows, type OpeningHours } from "@/features/viago/opening-hours";
 import { deleteReview, fetchFiche, reportReview, saveReview, type Fiche } from "@/features/fiche/fiche-api";
 import { getAccessToken } from "@/lib/supabase/browser";
@@ -14,6 +14,12 @@ type Detail = {
   opening_hours: OpeningHours; description: string | null; cover_url: string | null;
 };
 type Props = { number: string; title: string; sub?: string; goLabel: string; onGo: () => void; onClose: () => void };
+
+const CATEGORY_FR: Record<string, string> = {
+  hotel: "Hôtel", restaurant: "Restaurant", bar: "Bar", commerce: "Commerce", entreprise: "Entreprise",
+  administration: "Administration", ecole: "École", sante: "Santé", pharmacie: "Pharmacie",
+  banque: "Banque", tourisme: "Tourisme",
+};
 
 const CHIP: Record<string, string> = {
   open: "bg-emerald-100 text-emerald-800", closing: "bg-amber-100 text-amber-800",
@@ -59,6 +65,11 @@ export default function ViagoPlaceSheet({ number, title, sub, goLabel, onGo, onC
   const rows = useMemo(() => (detail ? hoursRows(detail.opening_hours) : []), [detail]);
   const name = detail?.business_name || detail?.name || title;
   const shownSub = sub?.replace(/\s·\s[A-Z]{2,5}\d*-[A-Z0-9-]+$/i, "");
+  const categoryText = detail?.category ? (CATEGORY_FR[detail.category] ?? null) : null;
+  const subLine = shownSub && categoryText && !shownSub.toLowerCase().includes(categoryText.toLowerCase())
+    ? `${categoryText} · ${shownSub}`
+    : (shownSub || categoryText);
+  const whatsapp = fiche?.establishment.whatsapp ? fiche.establishment.whatsapp.replace(/[^\d]/g, "") : "";
 
   const flash = (text: string) => { setNotice(text); window.setTimeout(() => setNotice(null), 2200); };
   const copyNumber = async () => {
@@ -83,7 +94,7 @@ export default function ViagoPlaceSheet({ number, title, sub, goLabel, onGo, onC
         <div className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="text-xl font-extrabold leading-tight text-slate-900">{name}</p>
-            {shownSub && <p className="mt-0.5 text-[13px] text-slate-500">{shownSub}</p>}
+            {subLine && <p className="mt-0.5 text-[13px] text-slate-500">{subLine}</p>}
             {fiche && fiche.rating.count > 0 && fiche.rating.average !== null && (
               <p className="mt-1 flex items-center gap-1.5 text-[13px] text-slate-600"><span className="font-bold text-slate-900">{fiche.rating.average.toFixed(1)}</span><Stars value={fiche.rating.average} className="size-3.5" />({fiche.rating.count}){fiche.establishment.price_range ? <span className="ml-1 font-semibold text-slate-700">· {"$".repeat(fiche.establishment.price_range)}</span> : null}</p>
             )}
@@ -101,12 +112,15 @@ export default function ViagoPlaceSheet({ number, title, sub, goLabel, onGo, onC
           {!detail && !failed && <span className="text-[12px] text-slate-400">Chargement de la fiche…</span>}
         </div>
 
-        <div className="mt-3 grid grid-cols-4 gap-2">
-          <button type="button" onClick={onGo} className="col-span-2 flex items-center justify-center gap-2 rounded-2xl bg-[#0b5d8f] px-3 py-3 text-[14px] font-bold text-white active:opacity-80"><Navigation className="size-4" />{goLabel}</button>
+        <div className="mt-3 flex gap-2">
+          <button type="button" onClick={onGo} className="flex flex-[2] items-center justify-center gap-2 rounded-2xl bg-[#0b5d8f] px-3 py-3 text-[14px] font-bold text-white active:opacity-80"><Navigation className="size-4" />{goLabel}</button>
           {detail?.phone ? (
-            <a href={`tel:${detail.phone}`} className="flex flex-col items-center justify-center gap-0.5 rounded-2xl border border-slate-200 py-2 text-[11px] font-semibold text-slate-800 active:bg-slate-100"><Phone className="size-4" />Appeler</a>
-          ) : <span className="flex flex-col items-center justify-center gap-0.5 rounded-2xl border border-slate-100 py-2 text-[11px] font-semibold text-slate-300"><Phone className="size-4" />Appeler</span>}
-          <button type="button" onClick={() => { void share(); }} className="flex flex-col items-center justify-center gap-0.5 rounded-2xl border border-slate-200 py-2 text-[11px] font-semibold text-slate-800 active:bg-slate-100"><Share2 className="size-4" />Partager</button>
+            <a href={`tel:${detail.phone}`} className="flex flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl border border-slate-200 py-2 text-[11px] font-semibold text-slate-800 active:bg-slate-100"><Phone className="size-4" />Appeler</a>
+          ) : <span className="flex flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl border border-slate-100 py-2 text-[11px] font-semibold text-slate-300"><Phone className="size-4" />Appeler</span>}
+          {whatsapp && (
+            <a href={`https://wa.me/${whatsapp}`} target="_blank" rel="noopener noreferrer" className="flex flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl border border-slate-200 py-2 text-[11px] font-semibold text-slate-800 active:bg-slate-100"><MessageCircle className="size-4" />WhatsApp</a>
+          )}
+          <button type="button" onClick={() => { void share(); }} className="flex flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl border border-slate-200 py-2 text-[11px] font-semibold text-slate-800 active:bg-slate-100"><Share2 className="size-4" />Partager</button>
         </div>
 
         {(() => {
@@ -125,22 +139,23 @@ export default function ViagoPlaceSheet({ number, title, sub, goLabel, onGo, onC
               )}
             </div>
           ) : null;
-          const accessNode = detail?.access_point_note ? (
-            <p className="rounded-2xl bg-slate-50 px-3 py-2 text-[13px] text-slate-700"><span className="font-semibold">Accès : </span>{detail.access_point_note}</p>
-          ) : null;
-          const numberNode = (
-            <button type="button" onClick={() => { void copyNumber(); }} className="flex w-full items-center justify-between rounded-2xl border border-slate-200 px-3 py-3 text-left active:bg-slate-100">
-              <span><span className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">Numéro Adresse GN</span><span className="font-mono text-[15px] font-bold text-slate-900">{number}</span></span>
-              <Copy className="size-4 text-slate-500" />
-            </button>
+          const addressNode = (
+            <section className="rounded-2xl border border-slate-200 px-3 py-3">
+              <button type="button" onClick={() => { void copyNumber(); }} aria-label="Copier le numéro Adresse GN" className="flex w-full items-center justify-between text-left">
+                <span><span className="block text-[11px] font-semibold uppercase tracking-wide text-slate-500">Adresse GN</span><span className="font-mono text-[15px] font-bold text-slate-900">{number}</span></span>
+                <Copy className="size-4 text-slate-500" />
+              </button>
+              {detail?.access_point_note && <p className="mt-2 border-t border-slate-100 pt-2 text-[13px] text-slate-700"><span className="font-semibold">Accès : </span>{detail.access_point_note}</p>}
+            </section>
           );
           if (fiche) {
             return (
+              <>
+              <div className="mt-3">{addressNode}</div>
               <FicheTabs
                 fiche={fiche}
                 placeName={name}
                 overview={<>{descriptionNode}{hoursNode}</>}
-                footer={<>{accessNode}{numberNode}</>}
                 reviews={{
                   loggedIn: Boolean(token),
                   onSubmit: async (rating, comment) => { await saveReview(number, needToken(), rating, comment, true); await loadFiche(); },
@@ -149,9 +164,10 @@ export default function ViagoPlaceSheet({ number, title, sub, goLabel, onGo, onC
                   loginHint: <>Connectez-vous à votre compte Adresse GN pour noter ce lieu. <a href="/login" className="font-semibold text-[#0b5d8f] underline">Se connecter</a></>,
                 }}
               />
+              </>
             );
           }
-          return <div className="mt-4 space-y-3">{descriptionNode}{hoursNode}{accessNode}{numberNode}</div>;
+          return <div className="mt-4 space-y-3">{addressNode}{descriptionNode}{hoursNode}</div>;
         })()}
 
         {failed && <p className="mt-3 text-[12px] text-slate-500">Détails indisponibles pour le moment — l’itinéraire reste possible.</p>}
