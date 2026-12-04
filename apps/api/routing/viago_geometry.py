@@ -6,6 +6,7 @@ local graph validation before enabling a public endpoint.
 """
 from __future__ import annotations
 
+import contextvars
 import json
 import math
 from collections.abc import Mapping
@@ -90,20 +91,39 @@ URBAN_SLOWDOWN = {"car": _env_factor("VIAGO_URBAN_FACTOR_CAR", 1.15),
                   "motorcycle": _env_factor("VIAGO_URBAN_FACTOR_MOTORCYCLE", 1.1)}
 
 
-# Les vitesses de base du graphe sont tres prudentes sur les routes correctes (nationales, primaires, secondaires) :
-# les temps hors ville etaient trop longs. Majoration des vitesses >= 30 km/h (plafonnee), ESTIMATION seulement.
-# Reglable : VIAGO_ROAD_SPEED_BOOST (1.0 = aucune majoration), VIAGO_ROAD_SPEED_CAP (km/h).
-def _road_boost(speed_kmh):
-    import os
-    if speed_kmh is None or not math.isfinite(speed_kmh) or speed_kmh < 30.0:
-        return speed_kmh
+# Les vitesses de base du graphe sont tres prudentes sur les routes correctes hors ville (nationales, primaires,
+# secondaires) : majoration >= 30 km/h, plafonnee. En revanche, DANS Conakry (depart ET arrivee dans l'agglomeration),
+# la circulation dense limite la vitesse moyenne : pas de majoration, vitesse plafonnee. ESTIMATIONS seulement.
+# Reglages : VIAGO_ROAD_SPEED_BOOST (1.0 = aucune), VIAGO_ROAD_SPEED_CAP (km/h), VIAGO_URBAN_TRIP_CAP (km/h).
+_URBAN_TRIP = contextvars.ContextVar("viago_urban_trip", default=False)
+CONAKRY_BBOX = (-13.85, 9.40, -13.50, 9.80)  # lng_min, lat_min, lng_max, lat_max
+
+
+def _in_conakry(lng, lat) -> bool:
     try:
-        boost = float(os.environ.get("VIAGO_ROAD_SPEED_BOOST", "1.2"))
-        cap = float(os.environ.get("VIAGO_ROAD_SPEED_CAP", "80"))
-    except ValueError:
+        return (CONAKRY_BBOX[0] <= float(lng) <= CONAKRY_BBOX[2]) and (CONAKRY_BBOX[1] <= float(lat) <= CONAKRY_BBOX[3])
+    except (TypeError, ValueError):
+        return False
+
+
+def _env_float(name: str, default: float, low: float, high: float) -> float:
+    import os
+    try:
+        value = float(os.environ.get(name, default))
+        return value if low <= value <= high else default
+    except (TypeError, ValueError):
+        return default
+
+
+def _road_boost(speed_kmh):
+    if speed_kmh is None or not math.isfinite(speed_kmh):
         return speed_kmh
-    if not (1.0 <= boost <= 2.0) or not (30.0 <= cap <= 130.0):
+    if _URBAN_TRIP.get():
+        return min(speed_kmh, _env_float("VIAGO_URBAN_TRIP_CAP", 40.0, 15.0, 90.0))
+    if speed_kmh < 30.0:
         return speed_kmh
+    boost = _env_float("VIAGO_ROAD_SPEED_BOOST", 1.2, 1.0, 2.0)
+    cap = _env_float("VIAGO_ROAD_SPEED_CAP", 80.0, 30.0, 130.0)
     return min(speed_kmh * boost, max(cap, speed_kmh))
 
 
@@ -114,25 +134,6 @@ def _effective_speed(profile, speed_kmh, car_speed_kmh):
     else:
         speed = speed_kmh
     return _road_boost(speed) if profile in ("car", "motorcycle") else speed
-
-
-# Heures de pointe (Conakry = UTC+0) : ralentissement supplementaire, ESTIMATION seulement.
-RUSH_HOURS = ((7.0, 10.0), (16.5, 20.0))
-RUSH_FACTOR = {"car": 1.35, "motorcycle": 1.15}
-
-
-def _rush_factor(profile, speed_kmh, now=None) -> float:
-    import os
-    from datetime import datetime, timezone
-    if os.environ.get("VIAGO_RUSH_HOUR", "1").strip() in ("0", "false", "off"):
-        return 1.0
-    if speed_kmh is None or not math.isfinite(speed_kmh) or speed_kmh > 70.0:
-        return 1.0
-    moment = now or datetime.now(timezone.utc)
-    hour = moment.hour + moment.minute / 60.0
-    if any(a <= hour < b for a, b in RUSH_HOURS):
-        return RUSH_FACTOR.get(profile, 1.0)
-    return 1.0
 
 
 def _urban_factor(profile, speed_kmh) -> float:
@@ -444,6 +445,17 @@ def _touches_border(geometry, inner) -> bool:
 
 
 def make_viago_route(**kwargs) -> dict:
+    """Point d'entree : signale si le trajet est urbain (Conakry) pour l'estimation des durees."""
+    urban = _in_conakry(kwargs.get("start_longitude"), kwargs.get("start_latitude")) and \
+        _in_conakry(kwargs.get("end_longitude"), kwargs.get("end_latitude"))
+    token = _URBAN_TRIP.set(urban)
+    try:
+        return _make_viago_route_zoned(**kwargs)
+    finally:
+        _URBAN_TRIP.reset(token)
+
+
+def _make_viago_route_zoned(**kwargs) -> dict:
     """Route restreinte a une zone autour du trajet (rapide), avec repli sur
     le graphe complet si : trajet trop long, aucun chemin, chemin touchant le
     bord de la zone, ou erreur. Le repli garantit le comportement d'origine."""
