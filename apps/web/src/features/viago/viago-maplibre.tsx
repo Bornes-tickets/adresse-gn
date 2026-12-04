@@ -306,7 +306,7 @@ export default function ViagoMapLibre(props: Props) {
     const map = new maplibregl.Map({
       container: divRef.current, style: BASE_STYLE,
       center: [-13.5784, 9.6412], zoom: 12,
-      bearing: 0, pitch: 0, maxPitch: 65, attributionControl: { compact: true },
+      bearing: 0, pitch: 0, maxPitch: 65, attributionControl: { compact: true, customAttribution: "Routes : données du 9 oct. 2026" },
     });
     mapRef.current = map;
     let initialStyleRendered = false;

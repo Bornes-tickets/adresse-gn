@@ -178,7 +178,7 @@ export default function ViagoMap({ start, end, route, onSelect, userPosition, ve
     }}>
     <MapContainer center={[9.6412, -13.5784]} zoom={12} className="h-full w-full" scrollWheelZoom zoomControl={false}>
       <TileLayer url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-        attribution="© OpenStreetMap contributors" maxZoom={19} />
+        attribution="© OpenStreetMap contributors · routes : données du 9 oct. 2026" maxZoom={19} />
       <ClickLocation onSelect={onSelect} navigationActive={navigationActive} followUser={followUser} />
       {start && <CircleMarker center={[start.lat, start.lng]} radius={9}
         pathOptions={{ color: "#047857", fillColor: "#10b981", fillOpacity: 1 }} />}
