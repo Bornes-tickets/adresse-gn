@@ -26,6 +26,8 @@ type Props = {
   pedestrianPosition?: ViagoPoint | null;
   pedestrianAccuracyM?: number | null;
   vehicleHeading?: number | null;
+  /** Vitesse GPS (km/h) : sert uniquement au zoom automatique de la camera. */
+  speedKmh?: number | null;
   followUser?: boolean;
   recenterRequest?: number;
   /** Distance déjà parcourue sur l'itinéraire (m, arrondie) : le tronçon parcouru est grisé. */
@@ -51,6 +53,15 @@ function registerPmtilesProtocol(): void {
   if (!LOCAL_BASEMAP || pmtilesRegistered) return;
   maplibregl.addProtocol("pmtiles", new Protocol().tile);
   pmtilesRegistered = true;
+}
+
+// Zoom automatique : plus on roule vite, plus on regarde loin.
+function drivingZoom(speedKmh: number | null | undefined): number {
+  if (typeof speedKmh !== "number" || !Number.isFinite(speedKmh) || speedKmh < 0) return 17.0;
+  if (speedKmh < 20) return 17.5;
+  if (speedKmh < 50) return 17.0;
+  if (speedKmh < 80) return 16.3;
+  return 15.7;
 }
 
 function pointFeature(point: ViagoPoint | null, name: string): GeoJSON.FeatureCollection {
@@ -288,6 +299,9 @@ export default function ViagoMapLibre(props: Props) {
   const followedRef = useRef(false);
   const lastRecenterRef = useRef(props.recenterRequest ?? 0);
   const shownVehicleRef = useRef<ViagoPoint | null>(null);
+  // Glissement du vehicule entre deux positions GPS (affichage uniquement).
+  const vehAnim = useRef<{ from: ViagoPoint | null; to: ViagoPoint | null; start: number; raf: number }>({ from: null, to: null, start: 0, raf: 0 });
+  useEffect(() => () => { cancelAnimationFrame(vehAnim.current.raf); }, []);
   const routeCumRef = useRef<{ route: ViagoPoint[]; cum: number[] } | null>(null);
   const doneAlongRef = useRef(0);
   const lastReliableBearingRef = useRef<number | null>(null);
@@ -579,7 +593,29 @@ export default function ViagoMapLibre(props: Props) {
     const split = props.navigationActive ? splitRoute(props.route, doneAlong) : { done: null, rest: props.route };
     update("viago-route", lineFeature(split.rest));
     update("viago-route-done", lineFeature(split.done));
-    update("viago-vehicle", pointFeature(shown, "vehicle"));
+    {
+      // Interpolation lineaire ~900 ms vers la nouvelle position ; saut direct si trop loin ou point absent.
+      const anim = vehAnim.current;
+      const src = map.getSource("viago-vehicle") as GeoJSONSource | undefined;
+      cancelAnimationFrame(anim.raf);
+      const prev = anim.to;
+      const jump = !shown || !prev || !props.navigationActive || props.pedestrianMode ||
+        Math.abs(shown.lat - prev.lat) + Math.abs(shown.lng - prev.lng) > 0.002 ||
+        (shown.lat === prev.lat && shown.lng === prev.lng);
+      if (jump || !shown || !prev) {
+        anim.from = shown; anim.to = shown;
+        src?.setData(pointFeature(shown, "vehicle"));
+      } else {
+        anim.from = prev; anim.to = shown; anim.start = performance.now();
+        const a: ViagoPoint = prev, b: ViagoPoint = shown;
+        const step = (now: number) => {
+          const t = Math.min(1, (now - anim.start) / 900);
+          src?.setData(pointFeature({ lat: a.lat + (b.lat - a.lat) * t, lng: a.lng + (b.lng - a.lng) * t } as ViagoPoint, "vehicle"));
+          if (t < 1) anim.raf = requestAnimationFrame(step);
+        };
+        anim.raf = requestAnimationFrame(step);
+      }
+    }
     update("viago-connector", lineFeature(connector));
     if (map.getLayer("viago-vehicle-arrow")) {
       map.setLayoutProperty("viago-vehicle-arrow", "icon-image", props.profile === "motorcycle" ? "viago-marker-motorcycle" : "viago-marker-car");
@@ -655,11 +691,11 @@ export default function ViagoMapLibre(props: Props) {
       const routeAhead = routeLookAheadBearing(props.route, cameraPoint);
       map.easeTo({ center: [cameraPoint.lng, cameraPoint.lat],
         offset: [0, walking ? 0 : Math.round(map.getContainer().clientHeight * 0.22)],
-        zoom: walking ? 17.0 : (props.visualGpsUsable ? (props.gpsFixValid ? 17.0 : 16.8) : 16.5),
+        zoom: walking ? 17.0 : (props.visualGpsUsable ? (props.gpsFixValid ? drivingZoom(props.speedKmh) : 16.8) : 16.5),
         bearing: headingReady ? (props.vehicleHeading ?? 0) : (routeAhead ?? 0),
-        pitch: walking ? 0 : 0,
+        pitch: walking ? 0 : 50,
         padding: { top: 0, right: 0, bottom: 0, left: 0 },
-        duration: recenterRequested ? 450 : (followedRef.current ? 500 : 0), essential: true,
+        duration: recenterRequested ? 450 : (followedRef.current ? 900 : 0), essential: true, easing: (t: number) => t,
       });
       followedRef.current = true;
       return;
@@ -685,7 +721,7 @@ export default function ViagoMapLibre(props: Props) {
       const p = props.userPosition ?? props.start;
       if (p) map.easeTo({ center: [p.lng, p.lat], zoom: 16, bearing: 0, pitch: 0, duration: 250 });
     }
-  }, [loaded, props.route, props.start, props.end, props.userPosition, props.vehicleHeading,
+  }, [loaded, props.route, props.start, props.end, props.userPosition, props.vehicleHeading, props.speedKmh,
     props.pedestrianMode, props.pedestrianPosition, props.pedestrianAccuracyM,
     props.followUser, props.navigationActive, props.motionPhase, props.gpsFixValid, props.visualGpsUsable, props.sheetOpen,
     props.fitRequest, props.detailRequest, props.viewMode, props.recenterRequest]);
