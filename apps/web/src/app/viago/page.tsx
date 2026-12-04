@@ -1175,6 +1175,7 @@ export default function ViagoPage() {
       setDuration(newDuration);
       setArrivalAt(newDuration !== null ? Date.now() + newDuration * 1000 : null);
       setMessage("Itinéraire recalculé. Guidage GPS poursuivi.");
+      if (voiceEnabled) void speakViagoFrench("Itinéraire recalculé.").catch(() => {});
     } catch {
       if (!controller.signal.aborted && watchGeneration.current === generation) {
         setMessage("Recalcul indisponible : ancien itinéraire conservé. Vérifiez la route devant vous.");
@@ -1182,7 +1183,7 @@ export default function ViagoPage() {
     } finally {
       if (rerouteRequest.current === controller) rerouteRequest.current = null;
     }
-  }, [end, profile]);
+  }, [end, profile, voiceEnabled]);
 
   function startTracking() {
     if (!route) {

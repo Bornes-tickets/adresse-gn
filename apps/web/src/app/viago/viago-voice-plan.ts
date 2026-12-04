@@ -8,7 +8,7 @@ export type VoiceManeuver = {
   streetName?: string | null;
 };
 const ORDINAL = ["", "première", "deuxième", "troisième", "quatrième", "cinquième", "sixième", "septième", "huitième"];
-export type VoiceAnnouncement = { key: string; text: string; stage: "approach" | "near" };
+export type VoiceAnnouncement = { key: string; text: string; stage: "long" | "far" | "approach" | "near" };
 export type VoicePlanInput = {
   enabled: boolean;
   tracking: boolean;
@@ -36,6 +36,13 @@ function actionForVoice(m: VoiceManeuver): string | null {
   return "continuez tout droit";
 }
 
+function spokenKm(m: number): string {
+  const halves = Math.max(1, Math.round(m / 500));
+  const km = halves / 2;
+  const txt = Number.isInteger(km) ? String(km) : String(km).replace(".", ",");
+  return km <= 1 ? `${txt} kilomètre` : `${txt} kilomètres`;
+}
+
 export function planViagoVoice(input: VoicePlanInput): VoiceAnnouncement | null {
   if (!input.enabled || !input.tracking || input.guidanceMode !== "live" ||
       input.gpsSignal !== "valid" || input.motionPhase !== "moving" ||
@@ -52,7 +59,29 @@ export function planViagoVoice(input: VoicePlanInput): VoiceAnnouncement | null 
   const nearM = foot ? 30 : motorcycle ? 80 : 130;
   const nearAccuracyM = foot ? 15 : 30;
   const action = actionForVoice(input.maneuver);
-  if (!action || input.distanceM > earlyM) return null;
+  if (!action) return null;
+  if (input.distanceM > earlyM) {
+    // Continuous guidance on long legs: one "keep going" notice, one far warning.
+    const farM = foot ? 250 : motorcycle ? 800 : 1500;
+    const longM = foot ? 1000 : motorcycle ? 5000 : 8000;
+    if (input.distanceM > longM || input.distanceM <= 0) return null;
+    const far = input.distanceM <= farM;
+    const stageFar: "long" | "far" = far ? "far" : "long";
+    const farKey = `${input.routeEpoch}:${input.nextIndex}:${stageFar}`;
+    if (input.spoken.has(farKey)) return null;
+    if (!far && input.spoken.has(`${input.routeEpoch}:${input.nextIndex}:far`)) return null;
+    const dist = input.distanceM >= 950 ? spokenKm(input.distanceM)
+      : `${Math.max(100, Math.round(input.distanceM / 50) * 50)} mètres`;
+    const where = input.maneuver.streetName ? `, vers ${input.maneuver.streetName}` : "";
+    const farText = !far
+      ? (input.maneuver.kind === "arrive"
+          ? `Continuez tout droit, destination dans environ ${dist}.`
+          : `Continuez tout droit pendant environ ${dist}.`)
+      : (input.maneuver.kind === "arrive"
+          ? `Destination dans environ ${dist}.`
+          : `Dans environ ${dist}, ${action}${where}.`);
+    return {key: farKey, text: farText, stage: stageFar as VoiceAnnouncement["stage"]};
+  }
   // Do not announce a turn inside the uncertainty radius of the GPS fix.
   if (input.distanceM <= Math.max(8, input.accuracyM * 0.9)) return null;
   if (input.distanceM <= nearM && input.accuracyM > nearAccuracyM) return null;
