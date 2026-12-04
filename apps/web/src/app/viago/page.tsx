@@ -30,6 +30,7 @@ import { deriveViagoTripEstimate } from "./viago-trip-estimate";
 import { describeViagoVoice, planViagoVoice, selectViagoVoiceReplay } from "./viago-voice-plan";
 import { speakViagoFrench, stopViagoSpeech } from "./viago-voice-engine";
 import { nextOffRouteGate, freshOffRouteGate } from "./viago-reroute";
+import { loadSavedPlaces, storeSavedPlaces, withRecent, type SavedPlaces } from "./viago-saved-places";
 import { freshPedestrianGate, nextPedestrianGate } from "./viago-pedestrian-gate";
 import { appendRouteObservation, corroboratedRoutePosition,
   movementBearing, pointDistanceM, smoothBearing, fuseVisualGpsFix, updateMotionGate,
@@ -366,6 +367,11 @@ export default function ViagoPage() {
   const [gpsSignal, setGpsSignal] = useState<GpsSignal>("idle");
   const [gpsAccuracy, setGpsAccuracy] = useState<number | null>(null);
   const [gpsSpeedKmh, setGpsSpeedKmh] = useState<number | null>(null);
+  const [saved, setSaved] = useState<SavedPlaces>({ home: null, work: null, recents: [] });
+  useEffect(() => { setSaved(loadSavedPlaces()); }, []);
+  const updateSaved = useCallback((fn: (c: SavedPlaces) => SavedPlaces) => {
+    setSaved((c) => { const n = fn(c); storeSavedPlaces(n); return n; });
+  }, []);
   const [vehicleHeading, setVehicleHeading] = useState<number | null>(null);
   const lastHeadingObservation = useRef<{ point: ViagoPoint; at: number } | null>(null);
   const lastHeading = useRef<number | null>(null);
@@ -608,13 +614,14 @@ export default function ViagoPage() {
       setEnd(point);
       setEndName(label || "Destination choisie sur la carte");
       setSelection("end");
+      if (label) updateSaved((c) => withRecent(c, { lat: point.lat, lng: point.lng, label: label.slice(0, 120) }));
     }
     if (role === "start") setStartQuery(label || "Départ choisi sur la carte");
     else setEndQuery(label || "Destination choisie sur la carte");
     setPlaces([]);
     setMessage(null);
     setSheetOpen(true);
-  }, [clearRoute]);
+  }, [clearRoute, updateSaved]);
 
   const choosePoint = useCallback((point: ViagoPoint) => {
     // Garde-fou : pendant le guidage, un toucher sur la carte ne change ni le depart ni l'arrivee.
@@ -1750,6 +1757,17 @@ export default function ViagoPage() {
   };
   const previewShown = !tracking && route !== null && distance !== null;
   const dirSuggestions: Suggestion[] = (() => {
+    // Champ destination vide : raccourcis Maison / Travail et destinations recentes.
+    if (dirFocus === "end" && endQuery.trim() === "" && places.length === 0) {
+      const here = livePosition ?? start;
+      const list: Suggestion[] = [];
+      list.push(saved.home ? { id: "s:home", label: "🏠 Maison", sub: saved.home.label }
+        : here ? { id: "s:sethome", label: "🏠 Définir « Maison » ici", sub: "Utilise ta position actuelle" } : null as never);
+      list.push(saved.work ? { id: "s:work", label: "💼 Travail", sub: saved.work.label }
+        : here ? { id: "s:setwork", label: "💼 Définir « Travail » ici", sub: "Utilise ta position actuelle" } : null as never);
+      saved.recents.forEach((r, i) => list.push({ id: `s:r${i}`, label: r.label.split(",")[0], sub: "Destination récente" }));
+      return list.filter(Boolean);
+    }
     const source = dirFocus === null ? [] : typeof dirFocus === "number" ? stopPlaces : (searchRole === dirFocus ? places : []);
     return source.map((p, i) => ({ id: String(i), label: p.label ?? p.display_name.split(",")[0], sub: p.sub ?? p.display_name.split(",").slice(1, 3).join(",").trim(), agn: Boolean(p.agn) }));
   })();
@@ -1963,6 +1981,20 @@ export default function ViagoPage() {
             else void searchDestination({ preventDefault() {} } as React.FormEvent<HTMLFormElement>, role);
           }}
           onPickSuggestion={(id) => {
+            if (id.startsWith("s:")) {
+              const key = id.slice(2);
+              const here = livePosition ?? start;
+              if (key === "sethome" || key === "setwork") {
+                if (!here) return;
+                const name = key === "sethome" ? "Maison" : "Travail";
+                updateSaved((c) => ({ ...c, [key === "sethome" ? "home" : "work"]: { lat: here.lat, lng: here.lng, label: name } }));
+                setMessage(`« ${name} » enregistré à ta position actuelle.`);
+                return;
+              }
+              const target = key === "home" ? saved.home : key === "work" ? saved.work : saved.recents[Number(key.slice(1))];
+              if (target) { applyPoint({ lat: target.lat, lng: target.lng }, "end", target.label); setDirFocus(null); }
+              return;
+            }
             const idx = Number(id);
             if (typeof dirFocus === "number") { const p = stopPlaces[idx]; if (p) pickStop(dirFocus, p); return; }
             const p = places[idx];
