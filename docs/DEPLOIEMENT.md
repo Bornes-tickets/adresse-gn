@@ -33,3 +33,14 @@ Le service `viago-web` (dossier `/srv/viago-web/app`) est celui que charge l'app
 Le script envoie uniquement ces fichiers (depuis Git), sauvegarde les versions en place et le build précédent,
 reconstruit Next.js (quelques minutes), redémarre `viago-web` et **revient en arrière tout seul** en cas d'échec.
 Sauvegardes : `/root/backups/web/`. Historique : `/srv/viago-web/deploy-history.log`.
+
+## Service de routage (calcul d'itinéraires)
+
+Le service `viago-routing` (gunicorn, port local 18765) vit dans `/srv/viago/app`, **distinct** de l'API principale
+(`/srv/adresse-gn/app`, déployée par `deploy-api.ps1`). Il porte le guidage : manœuvres, ronds-points, limites de vitesse, durées.
+
+1. Commiter les fichiers.
+2. `.\infra\deploy\deploy-routing.ps1 -Files apps/api/routing/viago_maneuvers.py,apps/api/routing/viago_geometry.py`
+
+Sauvegarde dans `/root/backups/routing/`, contrôle Django, redémarrage, **retour arrière automatique** en cas d'échec.
+Historique : `/srv/viago/deploy-history.log`. Le fichier de réglages `config/settings_viago_vps.py` n'est pas encore suivi dans le dépôt.
