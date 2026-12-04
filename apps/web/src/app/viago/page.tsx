@@ -76,7 +76,9 @@ type ViagoManeuver = {
   modifier: ViagoManeuverModifier | null;
   distanceFromStartM: number;
   streetName: string | null;
+  exit?: number | null;
 };
+const ORDINAL_FR = ["", "première", "deuxième", "troisième", "quatrième", "cinquième", "sixième", "septième", "huitième"];
 function verifiedManeuvers(payload: unknown): ViagoManeuver[] {
   if (!Array.isArray(payload) || payload.length > 500) return [];
   const kinds: readonly string[] = ["turn", "continue", "depart", "arrive", "roundabout"];
@@ -101,13 +103,14 @@ function verifiedManeuvers(payload: unknown): ViagoManeuver[] {
       modifier: (m.modifier ?? null) as ViagoManeuverModifier | null,
       distanceFromStartM: previous,
       streetName: typeof m.street_name === "string" ? m.street_name.slice(0, 90) : null,
+      exit: typeof m.exit === "number" && Number.isInteger(m.exit) && m.exit >= 1 && m.exit <= 8 ? m.exit : null,
     });
   }
   return result;
 }
 function maneuverTitle(m: ViagoManeuver): string {
   if (m.kind === "arrive") return "Vous arrivez à destination";
-  if (m.kind === "roundabout") return "Abordez le rond-point";
+  if (m.kind === "roundabout") return m.exit ? `Rond-point : ${ORDINAL_FR[m.exit]} sortie` : "Abordez le rond-point";
   if (m.kind === "depart") return "Démarrez votre trajet";
   if (m.modifier === "uturn") return "Faites demi-tour";
   if (m.modifier === "left" || m.modifier === "slight_left" || m.modifier === "sharp_left") return "Tournez à gauche";

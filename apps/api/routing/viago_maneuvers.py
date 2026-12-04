@@ -15,6 +15,56 @@ FROM maps_routing_stage.routing_edges
 WHERE edge_id = ANY(%s::bigint[])
 """
 
+WAYS_SQL = """
+SELECT way_id, junction, name
+FROM maps_routing_stage.routing_ways
+WHERE way_id = ANY(%s::bigint[])
+"""
+
+# Non-ring edges leaving a ring node, drivable outward (car view).
+EXITS_SQL = """
+SELECT e.source, e.target, e.way_id, pv.cost, pv.reverse_cost
+FROM maps_routing_stage.routing_edges AS e
+JOIN maps_routing_stage.routing_edges_car AS pv ON pv.id = e.edge_id
+WHERE e.source = ANY(%s::bigint[]) OR e.target = ANY(%s::bigint[])
+"""
+
+RING_JUNCTIONS = ("roundabout", "circular")
+
+
+def _way_meta(cursor, way_ids):
+    """{way_id: (junction, name)}; {} on any failure or unexpected shape."""
+    try:
+        cursor.execute(WAYS_SQL, [sorted(way_ids)])
+        meta = {}
+        for row in cursor.fetchall():
+            if len(row) != 3:
+                return {}
+            meta[int(row[0])] = (row[1], row[2])
+        return meta
+    except Exception:
+        return {}
+
+
+def _outward_exits(cursor, nodes, ring_ways):
+    """{node: number of drivable non-ring edges leaving it}; None if unknown."""
+    try:
+        cursor.execute(EXITS_SQL, [sorted(nodes), sorted(nodes)])
+        counts = {n: 0 for n in nodes}
+        for row in cursor.fetchall():
+            if len(row) != 5:
+                return None
+            source, target, wid, cost, rcost = row
+            if int(wid) in ring_ways:
+                continue
+            if int(source) in counts and cost is not None and float(cost) >= 0:
+                counts[int(source)] += 1
+            if int(target) in counts and rcost is not None and float(rcost) >= 0:
+                counts[int(target)] += 1
+        return counts
+    except Exception:
+        return None
+
 
 def _bearing(a, b):
     lat1, lat2 = math.radians(a[1]), math.radians(b[1])
@@ -60,6 +110,34 @@ def graph_maneuvers(*, portions, segments, total_m, db_connection):
         edges[eid] = (wid, source, target)
     if any(eid not in edges for eid in ids):
         return []
+    with db_connection.cursor() as cursor:
+        meta = _way_meta(cursor, {e[0] for e in edges.values()})
+        ring_ways = {w for w, (j, _n) in meta.items() if j in RING_JUNCTIONS}
+        # Roundabout runs: consecutive ring portions entered from a non-ring way.
+        runs = []
+        k = 1
+        n = len(portions)
+        while k < n:
+            if int(portions[k][0]) // 2 in edges and edges[int(portions[k][0]) // 2][0] in ring_ways \
+                    and edges[int(portions[k-1][0]) // 2][0] not in ring_ways:
+                m = k
+                while m + 1 < n and edges[int(portions[m+1][0]) // 2][0] in ring_ways:
+                    m += 1
+                if m + 1 < n:  # route must leave the ring (else no exit to announce)
+                    runs.append((k, m))
+                k = m + 1
+            else:
+                k += 1
+        ring_nodes = set()
+        for (a, b) in runs:
+            for q in range(a, b):
+                st = int(portions[q][0]); r = edges[st // 2]
+                ring_nodes.add(r[1] if st % 2 else r[2])
+        exit_counts = _outward_exits(cursor, ring_nodes, ring_ways) if ring_nodes else {}
+    run_at = {a: b for (a, b) in runs}
+    ring_idx = set()
+    for (a, b) in runs:
+        ring_idx.update(range(a, b + 1))
 
     result = []
     cumulative = 0.0
@@ -73,13 +151,28 @@ def graph_maneuvers(*, portions, segments, total_m, db_connection):
             not math.isfinite(length_b) or length_b < 0):
             return []
         cumulative += length_a
+        if (i + 1) in run_at and exit_counts is not None:
+            b = run_at[i + 1]
+            skipped = 0
+            for q in range(i + 1, b):
+                st = int(portions[q][0]); r = edges[st // 2]
+                node = r[1] if st % 2 else r[2]
+                if exit_counts.get(node, 0) > 0:
+                    skipped += 1
+            nxt = edges[int(portions[b + 1][0]) // 2][0]
+            result.append({"kind": "roundabout", "modifier": None, "exit": skipped + 1,
+                           "distance_from_start_m": round(min(total_m, cumulative), 2),
+                           "street_name": (meta.get(nxt) or (None, None))[1] or None})
+        if i in ring_idx or (i + 1) in ring_idx:
+            # Entry/exit/ring-internal changes are covered by the roundabout instruction.
+            pass
         # Verify actual graph-node continuity, not only drawn geometry.
         end_node = road_a[1] if state % 2 else road_a[2]
         start_node = road_b[2] if next_state % 2 else road_b[1]
         if end_node != start_node or _haversine(line_a[-1], line_b[0]) > 3.0:
             return []
         # Do not call a bend in the same way a 'turn'.
-        if road_a[0] == road_b[0]:
+        if road_a[0] == road_b[0] or i in ring_idx or (i + 1) in ring_idx:
             continue
         # Bearings use last/first actual distinct metres, never route-wide polyline curvature.
         incoming = next((p for p in reversed(line_a[:-1]) if _haversine(p, line_a[-1]) >= 3), None)
@@ -93,7 +186,7 @@ def graph_maneuvers(*, portions, segments, total_m, db_connection):
         # Clockwise positive -> right; anticlockwise -> left.
         result.append({"kind": "turn", "modifier": "right" if angle > 0 else "left",
                        "distance_from_start_m": round(min(total_m, cumulative), 2),
-                       "street_name": None})
+                       "street_name": (meta.get(road_b[0]) or (None, None))[1] or None})
         if len(result) >= 498:
             break
     # Arrival is the verified end of the route, not a guessed manoeuvre.

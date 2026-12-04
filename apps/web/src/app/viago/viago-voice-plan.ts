@@ -4,7 +4,10 @@ export type ViagoVoiceProfile = "foot" | "car" | "motorcycle";
 export type VoiceManeuver = {
   kind: "turn" | "continue" | "depart" | "arrive" | "roundabout";
   modifier: "left" | "right" | "straight" | "slight_left" | "slight_right" | "sharp_left" | "sharp_right" | "uturn" | null;
+  exit?: number | null;
+  streetName?: string | null;
 };
+const ORDINAL = ["", "première", "deuxième", "troisième", "quatrième", "cinquième", "sixième", "septième", "huitième"];
 export type VoiceAnnouncement = { key: string; text: string; stage: "approach" | "near" };
 export type VoicePlanInput = {
   enabled: boolean;
@@ -23,7 +26,10 @@ export type VoicePlanInput = {
 function actionForVoice(m: VoiceManeuver): string | null {
   if (m.kind === "depart") return null;
   if (m.kind === "arrive") return "vous arrivez à destination";
-  if (m.kind === "roundabout") return "abordez le rond-point";
+  if (m.kind === "roundabout") {
+    const ex = m.exit && ORDINAL[m.exit] ? `, prenez la ${ORDINAL[m.exit]} sortie` : "";
+    return `au rond-point${ex}`;
+  }
   if (m.modifier === "uturn") return "faites demi-tour";
   if (["left", "slight_left", "sharp_left"].includes(m.modifier ?? "")) return "tournez à gauche";
   if (["right", "slight_right", "sharp_right"].includes(m.modifier ?? "")) return "tournez à droite";
@@ -63,7 +69,7 @@ export function planViagoVoice(input: VoicePlanInput): VoiceAnnouncement | null 
   const meters = Math.max(10, Math.round(input.distanceM / 10) * 10);
   const text = input.maneuver.kind === "arrive"
     ? (stage === "near" ? "Vous arrivez à destination." : `Destination dans environ ${meters} mètres.`)
-    : `Dans environ ${meters} mètres, ${action}.`;
+    : `Dans environ ${meters} mètres, ${action}${input.maneuver.streetName ? `, vers ${input.maneuver.streetName}` : ""}.`;
   return {key,text,stage};
 }
 
