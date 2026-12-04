@@ -30,6 +30,9 @@ type Props = {
   speedKmh?: number | null;
   followUser?: boolean;
   recenterRequest?: number;
+  /** Incrementer pour telecharger la zone visible (tuiles) afin de l'utiliser hors ligne. */
+  offlineRequest?: number;
+  onOfflineStatus?: (message: string) => void;
   /** Distance déjà parcourue sur l'itinéraire (m, arrondie) : le tronçon parcouru est grisé. */
   progressMeters?: number | null;
   onUserPan?: () => void;
@@ -298,6 +301,8 @@ export default function ViagoMapLibre(props: Props) {
   const lastDetailRef = useRef(props.detailRequest);
   const followedRef = useRef(false);
   const lastRecenterRef = useRef(props.recenterRequest ?? 0);
+  const lastOfflineRef = useRef(props.offlineRequest ?? 0);
+  const offlineBusy = useRef(false);
   const shownVehicleRef = useRef<ViagoPoint | null>(null);
   // Glissement du vehicule entre deux positions GPS (affichage uniquement).
   const vehAnim = useRef<{ from: ViagoPoint | null; to: ViagoPoint | null; start: number; raf: number }>({ from: null, to: null, start: 0, raf: 0 });
@@ -310,6 +315,63 @@ export default function ViagoMapLibre(props: Props) {
   const lastFootCamera = useRef<{ point: ViagoPoint; at: number } | null>(null);
   const lastApproxCamera = useRef<{ point: ViagoPoint; at: number } | null>(null);
   const [loaded, setLoaded] = useState(false);
+  // Telechargement hors ligne de la zone visible : les tuiles passent par le service worker qui les garde.
+  useEffect(() => {
+    const request = props.offlineRequest ?? 0;
+    if (request === lastOfflineRef.current) return;
+    lastOfflineRef.current = request;
+    const map = mapRef.current;
+    const say = props.onOfflineStatus ?? (() => undefined);
+    if (!map || !loaded) { say("Carte pas encore prête."); return; }
+    if (offlineBusy.current) { say("Un téléchargement est déjà en cours."); return; }
+    const style = map.getStyle();
+    let template: string | null = null;
+    for (const id of Object.keys(style?.sources ?? {})) {
+      const source = map.getSource(id) as unknown as { type?: string; tiles?: string[] } | undefined;
+      if (source?.type === "vector" && Array.isArray(source.tiles) && source.tiles[0]?.includes("{z}")) { template = source.tiles[0]; break; }
+    }
+    if (!template) { say("Téléchargement hors ligne indisponible pour ce fond de carte."); return; }
+    const b = map.getBounds();
+    const padLng = (b.getEast() - b.getWest()) * 0.2, padLat = (b.getNorth() - b.getSouth()) * 0.2;
+    const west = Math.max(-180, b.getWest() - padLng), east = Math.min(180, b.getEast() + padLng);
+    const south = Math.max(-85, b.getSouth() - padLat), north = Math.min(85, b.getNorth() + padLat);
+    const tx = (lng: number, z: number) => Math.floor(((lng + 180) / 360) * 2 ** z);
+    const ty = (lat: number, z: number) => {
+      const r = (lat * Math.PI) / 180;
+      return Math.floor(((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * 2 ** z);
+    };
+    const tilesAt = (z: number) => {
+      const x0 = tx(west, z), x1 = tx(east, z), y0 = ty(north, z), y1 = ty(south, z);
+      const list: Array<[number, number, number]> = [];
+      for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) list.push([z, x, y]);
+      return list;
+    };
+    const MAX_TILES = 1200, MAX_Z = 14;
+    let zMax = MAX_Z;
+    const total = (zm: number) => { let n = 0; for (let z = 6; z <= zm; z++) n += tilesAt(z).length; return n; };
+    while (zMax > 10 && total(zMax) > MAX_TILES) zMax--;
+    const tiles: Array<[number, number, number]> = [];
+    for (let z = 6; z <= zMax; z++) tiles.push(...tilesAt(z));
+    if (tiles.length > MAX_TILES * 1.5) { say("Zone trop grande : zoomez davantage puis réessayez."); return; }
+    offlineBusy.current = true;
+    say(`Téléchargement de la zone… (${tiles.length} éléments)`);
+    let done = 0, failed = 0, next = 0;
+    const worker = async () => {
+      while (next < tiles.length) {
+        const [z, x, y] = tiles[next++];
+        const url = template!.replace("{z}", String(z)).replace("{x}", String(x)).replace("{y}", String(y));
+        try { const r = await fetch(url, { mode: "cors" }); if (!r.ok) failed++; } catch { failed++; }
+        done++;
+        if (done % 150 === 0) say(`Téléchargement de la zone… ${Math.round((done / tiles.length) * 100)} %`);
+      }
+    };
+    void Promise.all(Array.from({ length: 6 }, worker)).then(() => {
+      offlineBusy.current = false;
+      say(failed > tiles.length * 0.2
+        ? "Téléchargement incomplet : vérifiez le réseau et réessayez."
+        : `Zone disponible hors ligne (détail jusqu'au zoom ${zMax}).`);
+    });
+  }, [props.offlineRequest, loaded]);
   const [mapError, setMapError] = useState<string | null>(null);
 
   useEffect(() => {

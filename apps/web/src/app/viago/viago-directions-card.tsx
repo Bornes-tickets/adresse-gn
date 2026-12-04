@@ -2,7 +2,7 @@
 // Carte "itineraire" façon Google Maps : champs depart / etapes / arrivee, suggestions, menu ⋮.
 // Purement presentationnelle : toute la logique (recherche, routage) reste dans page.tsx.
 import { useState } from "react";
-import { ArrowUpDown, LocateFixed, MapPin, MoreVertical, Plus, Search, Share2, Settings2, RotateCcw, X } from "lucide-react";
+import { ArrowUpDown, Download, LocateFixed, MapPin, MoreVertical, Plus, Search, Share2, Settings2, RotateCcw, X } from "lucide-react";
 
 export type DirectionsRole = "start" | "end" | number; // number = index d'etape
 export type Suggestion = { id: string; label: string; sub?: string; agn?: boolean };
@@ -27,6 +27,7 @@ type Props = {
   onRemoveStop: (index: number) => void;
   onShare: () => void;
   onTools: () => void;
+  onDownloadArea?: () => void;
   onReset: () => void;
   onDismiss: () => void;
 };
@@ -69,6 +70,7 @@ export default function ViagoDirectionsCard(props: Props) {
                   <button type="button" role="menuitem" className={item} onClick={() => { setMenu(false); props.onUseMyPosition(); }}><LocateFixed className="size-5 text-sky-100" />Utiliser ma position actuelle</button>
                   <button type="button" role="menuitem" className={item} onClick={() => { setMenu(false); props.onSwap(); }}><ArrowUpDown className="size-5 text-sky-100" />Inverser départ et arrivée</button>
                   {props.canShare && <button type="button" role="menuitem" className={item} onClick={() => { setMenu(false); props.onShare(); }}><Share2 className="size-5 text-sky-100" />Partager l’itinéraire</button>}
+                  {props.onDownloadArea && <button type="button" role="menuitem" className={item} onClick={() => { setMenu(false); props.onDownloadArea?.(); }}><Download className="size-5 text-sky-100" />Télécharger cette zone (hors ligne)</button>}
                   <button type="button" role="menuitem" className={item} onClick={() => { setMenu(false); props.onTools(); }}><Settings2 className="size-5 text-sky-100" />Options et outils</button>
                   <button type="button" role="menuitem" className={item} onClick={() => { setMenu(false); props.onReset(); }}><RotateCcw className="size-5 text-sky-100" />Réinitialiser</button>
                 </div>

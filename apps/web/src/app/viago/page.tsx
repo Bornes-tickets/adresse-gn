@@ -402,6 +402,7 @@ export default function ViagoPage() {
   const lastGpsSampleAt = useRef<number>(0);
   const [follow, setFollow] = useState(true);
   const [recenterRequest, setRecenterRequest] = useState(0);
+  const [offlineRequest, setOfflineRequest] = useState(0);
   const watchId = useRef<ViagoGpsWatch | null>(null);
   const watchGeneration = useRef(0);
   const watchStarting = useRef(false);
@@ -1822,7 +1823,7 @@ export default function ViagoPage() {
             userPosition={livePosition} pedestrianMode={profile === "foot"} profile={profile}
             pedestrianPosition={profile === "foot" ? pedestrianGpsPosition : null}
             pedestrianAccuracyM={profile === "foot" ? gpsAccuracy : null}
-            vehicleHeading={vehicleHeading} speedKmh={gpsSpeedKmh} motionPhase={motionPhase} followUser={tracking && follow} recenterRequest={recenterRequest} progressMeters={tracking && lastConfirmedGuidance ? Math.floor(lastConfirmedGuidance.travelledMeters / 10) * 10 : null} onUserPan={() => { autoFollowMs.current = 8000; setFollow(false); }} gpsFixValid={gpsSignal === "valid" && routeProgress?.status === "on_route"} visualGpsUsable={(gpsSignal === "valid" || gpsSignal === "imprecise") && livePosition !== null && typeof gpsAccuracy === "number" && gpsAccuracy <= MAX_GPS_VISUAL_ACCURACY_M} navigationActive={tracking} sheetOpen={false} fitRequest={fitRequest} viewMode={mapView} detailRequest={detailRequest} />
+            vehicleHeading={vehicleHeading} speedKmh={gpsSpeedKmh} motionPhase={motionPhase} followUser={tracking && follow} recenterRequest={recenterRequest} offlineRequest={offlineRequest} onOfflineStatus={(m) => setMessage(m)} progressMeters={tracking && lastConfirmedGuidance ? Math.floor(lastConfirmedGuidance.travelledMeters / 10) * 10 : null} onUserPan={() => { autoFollowMs.current = 8000; setFollow(false); }} gpsFixValid={gpsSignal === "valid" && routeProgress?.status === "on_route"} visualGpsUsable={(gpsSignal === "valid" || gpsSignal === "imprecise") && livePosition !== null && typeof gpsAccuracy === "number" && gpsAccuracy <= MAX_GPS_VISUAL_ACCURACY_M} navigationActive={tracking} sheetOpen={false} fitRequest={fitRequest} viewMode={mapView} detailRequest={detailRequest} />
         ) : (
           <ViagoLeafletMap start={start} end={end} route={route} onSelect={choosePoint}
             userPosition={livePosition} vehicleHeading={vehicleHeading} followUser={tracking && follow} gpsFixValid={gpsSignal === "valid" && routeProgress?.status === "on_route"} navigationActive={tracking} sheetOpen={false} fitRequest={fitRequest} viewMode={mapView} detailRequest={detailRequest} />
@@ -2026,6 +2027,7 @@ export default function ViagoPage() {
           onRemoveStop={removeStop}
           onShare={() => { void shareRoute(); }}
           onTools={() => setAdvanced(true)}
+          onDownloadArea={() => { setDirFocus(null); setOfflineRequest((v) => v + 1); }}
           onReset={resetAll}
           onDismiss={() => setDirFocus(null)}
         />
