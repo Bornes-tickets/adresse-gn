@@ -369,6 +369,11 @@ export default function ViagoPage() {
   const [gpsSpeedKmh, setGpsSpeedKmh] = useState<number | null>(null);
   const [saved, setSaved] = useState<SavedPlaces>({ home: null, work: null, recents: [] });
   useEffect(() => { setSaved(loadSavedPlaces()); }, []);
+  // Cache de la carte pour continuer a voir les zones deja consultees sans reseau (production uniquement).
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
+    navigator.serviceWorker.register("/viago-sw.js").catch(() => undefined);
+  }, []);
   const updateSaved = useCallback((fn: (c: SavedPlaces) => SavedPlaces) => {
     setSaved((c) => { const n = fn(c); storeSavedPlaces(n); return n; });
   }, []);
