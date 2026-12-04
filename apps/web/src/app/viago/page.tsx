@@ -367,6 +367,7 @@ export default function ViagoPage() {
   const [gpsSignal, setGpsSignal] = useState<GpsSignal>("idle");
   const [gpsAccuracy, setGpsAccuracy] = useState<number | null>(null);
   const [gpsSpeedKmh, setGpsSpeedKmh] = useState<number | null>(null);
+  const pendingSave = useRef<"home" | "work" | null>(null);
   const [saved, setSaved] = useState<SavedPlaces>({ home: null, work: null, recents: [] });
   useEffect(() => { setSaved(loadSavedPlaces()); }, []);
   // Cache de la carte pour continuer a voir les zones deja consultees sans reseau (production uniquement).
@@ -610,6 +611,16 @@ export default function ViagoPage() {
   }
 
   const applyPoint = useCallback((point: ViagoPoint, role: PointRole, label?: string) => {
+    if (role === "end" && pendingSave.current) {
+      // Mode « ajouter maison / travail » : on enregistre le lieu choisi, sans lancer d'itineraire.
+      const slot = pendingSave.current;
+      pendingSave.current = null;
+      const name = (label || "Lieu choisi sur la carte").slice(0, 120);
+      updateSaved((c) => ({ ...c, [slot]: { lat: point.lat, lng: point.lng, label: name } }));
+      setMessage(`${slot === "home" ? "Maison" : "Travail"} enregistré : ${name.split(",")[0]}`);
+      setDirFocus(null);
+      return;
+    }
     clearRoute();
     if (role === "start") {
       setStart(point);
@@ -1764,14 +1775,15 @@ export default function ViagoPage() {
   const dirSuggestions: Suggestion[] = (() => {
     // Champ destination vide : raccourcis Maison / Travail et destinations recentes.
     if (dirFocus === "end" && endQuery.trim() === "" && places.length === 0) {
-      const here = livePosition ?? start;
       const list: Suggestion[] = [];
       list.push(saved.home ? { id: "s:home", label: "🏠 Maison", sub: saved.home.label }
-        : here ? { id: "s:sethome", label: "🏠 Définir « Maison » ici", sub: "Utilise ta position actuelle" } : null as never);
+        : { id: "s:sethome", label: "🏠 Ajouter ma maison", sub: "Cherchez une adresse ou touchez la carte" });
       list.push(saved.work ? { id: "s:work", label: "💼 Travail", sub: saved.work.label }
-        : here ? { id: "s:setwork", label: "💼 Définir « Travail » ici", sub: "Utilise ta position actuelle" } : null as never);
+        : { id: "s:setwork", label: "💼 Ajouter mon travail", sub: "Cherchez une adresse ou touchez la carte" });
       saved.recents.forEach((r, i) => list.push({ id: `s:r${i}`, label: r.label.split(",")[0], sub: "Destination récente" }));
-      return list.filter(Boolean);
+      if (saved.home) list.push({ id: "s:sethome", label: "✏️ Changer ma maison", sub: "Choisir une autre adresse" });
+      if (saved.work) list.push({ id: "s:setwork", label: "✏️ Changer mon travail", sub: "Choisir une autre adresse" });
+      return list;
     }
     const source = dirFocus === null ? [] : typeof dirFocus === "number" ? stopPlaces : (searchRole === dirFocus ? places : []);
     return source.map((p, i) => ({ id: String(i), label: p.label ?? p.display_name.split(",")[0], sub: p.sub ?? p.display_name.split(",").slice(1, 3).join(",").trim(), agn: Boolean(p.agn) }));
@@ -1988,12 +2000,10 @@ export default function ViagoPage() {
           onPickSuggestion={(id) => {
             if (id.startsWith("s:")) {
               const key = id.slice(2);
-              const here = livePosition ?? start;
               if (key === "sethome" || key === "setwork") {
-                if (!here) return;
-                const name = key === "sethome" ? "Maison" : "Travail";
-                updateSaved((c) => ({ ...c, [key === "sethome" ? "home" : "work"]: { lat: here.lat, lng: here.lng, label: name } }));
-                setMessage(`« ${name} » enregistré à ta position actuelle.`);
+                pendingSave.current = key === "sethome" ? "home" : "work";
+                setSelection("end");
+                setMessage(`Cherchez l'adresse de ${key === "sethome" ? "votre maison" : "votre travail"} ou touchez la carte (bouton « Fermer »).`);
                 return;
               }
               const target = key === "home" ? saved.home : key === "work" ? saved.work : saved.recents[Number(key.slice(1))];
