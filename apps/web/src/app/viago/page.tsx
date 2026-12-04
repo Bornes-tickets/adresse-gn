@@ -77,6 +77,8 @@ type ViagoManeuver = {
   distanceFromStartM: number;
   streetName: string | null;
   exit?: number | null;
+  /** Limite de vitesse (km/h) du troncon qui mene a cette manoeuvre, si connue. */
+  limitKmh?: number | null;
 };
 const ORDINAL_FR = ["", "première", "deuxième", "troisième", "quatrième", "cinquième", "sixième", "septième", "huitième"];
 function verifiedManeuvers(payload: unknown): ViagoManeuver[] {
@@ -103,6 +105,7 @@ function verifiedManeuvers(payload: unknown): ViagoManeuver[] {
       modifier: (m.modifier ?? null) as ViagoManeuverModifier | null,
       distanceFromStartM: previous,
       streetName: typeof m.street_name === "string" ? m.street_name.slice(0, 90) : null,
+      limitKmh: typeof m.limit_kmh === "number" && Number.isInteger(m.limit_kmh) && m.limit_kmh >= 10 && m.limit_kmh <= 140 ? m.limit_kmh : null,
       exit: typeof m.exit === "number" && Number.isInteger(m.exit) && m.exit >= 1 && m.exit <= 8 ? m.exit : null,
     });
   }
@@ -1805,6 +1808,8 @@ export default function ViagoPage() {
           destination={guidance.mode === "unconfirmed" ? `Vers ${endName}` : nextManeuver?.streetName || `Vers ${endName}`}
           following={guidance.mode === "unconfirmed" ? null : followingManeuver ? {arrow: maneuverArrow(followingManeuver), title: maneuverTitle(followingManeuver)} : null}
           speed={gpsSignal === "valid" ? gpsSpeedKmh : null}
+          speedLimit={guidance.mode === "live" && profile !== "foot" ? (nextManeuver?.limitKmh ?? null) : null}
+          roundaboutExit={guidance.mode !== "unconfirmed" && nextManeuver?.kind === "roundabout" ? (nextManeuver.exit ?? null) : null}
           gpsSignal={gpsSignal}
           gpsAccuracy={gpsAccuracy}
           confirmed={guidance.mode !== "unconfirmed"}

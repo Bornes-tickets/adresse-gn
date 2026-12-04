@@ -48,11 +48,33 @@ class GraphGuidanceTests(unittest.TestCase):
                                         db_connection=fake_db([])),[])
 
 
+class SpeedLimitTests(unittest.TestCase):
+    def test_parse(self):
+        from routing.viago_maneuvers import _parse_kmh
+        self.assertEqual(_parse_kmh("50"), 50)
+        self.assertEqual(_parse_kmh("60 km/h"), 60)
+        self.assertIsNone(_parse_kmh("30 mph"))
+        self.assertIsNone(_parse_kmh("FR:urban"))
+        self.assertIsNone(_parse_kmh(None))
+        self.assertIsNone(_parse_kmh("5"))
+
+    def test_limit_attached_to_maneuver(self):
+        db = MagicMock()
+        cur = db.cursor.return_value.__enter__.return_value
+        # topology, way meta (3-tuples), speeds (2-tuples)
+        cur.fetchall.side_effect = [[(10,100,1,2),(11,200,2,3)], [(100,None,'A'),(200,None,'B')], [(100,'50'),(200,'30')]]
+        result = graph_maneuvers(
+            portions=[(20,0,1),(22,0,1)],
+            segments=[([[0,0],[0.001,0]],111.2), ([[0.001,0],[0.001,0.001]],111.2)],
+            total_m=222.4, db_connection=db)
+        self.assertEqual(result[0]['limit_kmh'], 50)
+        self.assertEqual(result[-1]['limit_kmh'], 30)
+
 class RoundaboutTests(unittest.TestCase):
     def _db(self, edges, ways, exits):
         db = MagicMock()
         cur = db.cursor.return_value.__enter__.return_value
-        cur.fetchall.side_effect = [edges, ways, exits]
+        cur.fetchall.side_effect = [edges, ways, [], exits]
         return db
 
     def test_second_exit_is_announced(self):

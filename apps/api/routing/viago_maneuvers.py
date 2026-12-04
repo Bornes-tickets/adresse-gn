@@ -31,6 +31,39 @@ WHERE e.source = ANY(%s::bigint[]) OR e.target = ANY(%s::bigint[])
 
 RING_JUNCTIONS = ("roundabout", "circular")
 
+SPEED_SQL = """
+SELECT way_id, maxspeed
+FROM maps_routing_stage.routing_ways
+WHERE way_id = ANY(%s::bigint[])
+"""
+
+
+def _parse_kmh(value):
+    """Limite en km/h depuis un tag OSM maxspeed ('50', '50 km/h') ; None sinon (mph, 'FR:urban', ...)."""
+    if value is None:
+        return None
+    text = str(value).strip().lower().replace("km/h", "").strip()
+    if not text.isdigit():
+        return None
+    kmh = int(text)
+    return kmh if 10 <= kmh <= 140 else None
+
+
+def _way_limits(cursor, way_ids):
+    """{way_id: km/h} ; {} en cas d'echec ou de forme inattendue."""
+    try:
+        cursor.execute(SPEED_SQL, [sorted(way_ids)])
+        limits = {}
+        for row in cursor.fetchall():
+            if len(row) != 2:
+                return {}
+            kmh = _parse_kmh(row[1])
+            if kmh is not None:
+                limits[int(row[0])] = kmh
+        return limits
+    except Exception:
+        return {}
+
 
 def _way_meta(cursor, way_ids):
     """{way_id: (junction, name)}; {} on any failure or unexpected shape."""
@@ -112,6 +145,7 @@ def graph_maneuvers(*, portions, segments, total_m, db_connection):
         return []
     with db_connection.cursor() as cursor:
         meta = _way_meta(cursor, {e[0] for e in edges.values()})
+        limits = _way_limits(cursor, {e[0] for e in edges.values()})
         ring_ways = {w for w, (j, _n) in meta.items() if j in RING_JUNCTIONS}
         # Roundabout runs: consecutive ring portions entered from a non-ring way.
         runs = []
@@ -141,6 +175,15 @@ def graph_maneuvers(*, portions, segments, total_m, db_connection):
 
     result = []
     cumulative = 0.0
+    leg_len = {}
+
+    def take_limit():
+        """Limite du troncon qui MENE a la manoeuvre (voie la plus longue du troncon), puis remise a zero."""
+        known = {w: l for w, l in leg_len.items() if w in limits}
+        leg_len.clear()
+        if not known:
+            return None
+        return limits[max(known, key=known.get)]
     for i in range(len(portions)-1):
         state = int(portions[i][0]); next_state = int(portions[i+1][0])
         road_a = edges[state//2]; road_b = edges[next_state//2]
@@ -151,6 +194,7 @@ def graph_maneuvers(*, portions, segments, total_m, db_connection):
             not math.isfinite(length_b) or length_b < 0):
             return []
         cumulative += length_a
+        leg_len[road_a[0]] = leg_len.get(road_a[0], 0.0) + length_a
         if (i + 1) in run_at and exit_counts is not None:
             b = run_at[i + 1]
             skipped = 0
@@ -161,6 +205,7 @@ def graph_maneuvers(*, portions, segments, total_m, db_connection):
                     skipped += 1
             nxt = edges[int(portions[b + 1][0]) // 2][0]
             result.append({"kind": "roundabout", "modifier": None, "exit": skipped + 1,
+                           "limit_kmh": take_limit(),
                            "distance_from_start_m": round(min(total_m, cumulative), 2),
                            "street_name": (meta.get(nxt) or (None, None))[1] or None})
         if i in ring_idx or (i + 1) in ring_idx:
@@ -185,12 +230,15 @@ def graph_maneuvers(*, portions, segments, total_m, db_connection):
             continue
         # Clockwise positive -> right; anticlockwise -> left.
         result.append({"kind": "turn", "modifier": "right" if angle > 0 else "left",
+                       "limit_kmh": take_limit(),
                        "distance_from_start_m": round(min(total_m, cumulative), 2),
                        "street_name": (meta.get(road_b[0]) or (None, None))[1] or None})
         if len(result) >= 498:
             break
     # Arrival is the verified end of the route, not a guessed manoeuvre.
     if total_m > 0:
-        result.append({"kind": "arrive", "modifier": None,
+        last_len = segments[-1][1]
+        leg_len[edges[int(portions[-1][0]) // 2][0]] = leg_len.get(edges[int(portions[-1][0]) // 2][0], 0.0) + (last_len if math.isfinite(last_len) and last_len > 0 else 0.0)
+        result.append({"kind": "arrive", "modifier": None, "limit_kmh": take_limit(),
                        "distance_from_start_m": round(total_m, 2), "street_name": None})
     return result

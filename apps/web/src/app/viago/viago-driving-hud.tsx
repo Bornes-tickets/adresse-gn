@@ -13,6 +13,10 @@ type Props = {
   destination: string;
   following: { arrow: string; title: string } | null;
   speed: number | null;
+  /** Limite de vitesse du troncon en cours (km/h), si connue. */
+  speedLimit?: number | null;
+  /** Numero de sortie du prochain rond-point : dessine un rond-point au lieu de la fleche. */
+  roundaboutExit?: number | null;
   gpsSignal: GpsSignal;
   gpsAccuracy: number | null;
   remaining: string;
@@ -41,7 +45,7 @@ type Props = {
 
 /** Presentational-only HUD. Receives real navigation data; never derives a turn or GPS fix. */
 export default function ViagoDrivingHud(props: Props) {
-  const { instruction, arrow, turnDistance, distanceQualifier, destination, following, speed, gpsSignal,
+  const { instruction, arrow, turnDistance, distanceQualifier, destination, following, speed, speedLimit = null, roundaboutExit = null, gpsSignal,
     gpsAccuracy, remaining, duration, durationLabel, arrival,
     confirmed = true, roadNotice = null, showRecenter = false, voiceEnabled, canReplayVoice, voiceReplayBusy, onReplayVoice,
     voiceError, onToggleVoice, onFollow, onOverview, onStop, onReport } = props;
@@ -62,7 +66,15 @@ export default function ViagoDrivingHud(props: Props) {
       ) : (
         <>
           <header className={driving.turnCard}>
-            <div className={driving.turnArrow} aria-hidden="true">{arrow}</div>
+            <div className={driving.turnArrow} aria-hidden="true">
+              {roundaboutExit !== null ? (
+                <svg viewBox="0 0 48 48" width="46" height="46" role="img" aria-label={`Rond-point, sortie ${roundaboutExit}`}>
+                  <circle cx="24" cy="24" r="15" fill="none" stroke="currentColor" strokeWidth="5" opacity="0.45" />
+                  <path d="M24 46 V36" stroke="currentColor" strokeWidth="5" strokeLinecap="round" />
+                  <text x="24" y="30" textAnchor="middle" fontSize="19" fontWeight="900" fill="currentColor">{roundaboutExit}</text>
+                </svg>
+              ) : arrow}
+            </div>
             <div className={driving.turnBody} aria-live="polite" aria-atomic="true">
               {turnDistance !== null && <span className={driving.turnDistance}>{turnDistance}</span>}
               <strong className={driving.turnStreet}>{instruction}</strong>
@@ -111,7 +123,13 @@ export default function ViagoDrivingHud(props: Props) {
 
       {speed !== null && (
         <div className={driving.speed} aria-label={`Vitesse GPS ${speed} kilomètres par heure`}>
-          <span className={driving.speedNumber}>{speed}</span><span className={driving.speedUnit}>km/h</span>
+          <span className={driving.speedNumber} style={speedLimit !== null && speed > speedLimit + 5 ? { color: "#dc2626" } : undefined}>{speed}</span><span className={driving.speedUnit}>km/h</span>
+          {speedLimit !== null && (
+            <span aria-label={`Limite ${speedLimit} kilomètres par heure`} title="Limite de vitesse"
+              style={{ marginLeft: 8, display: "inline-flex", alignItems: "center", justifyContent: "center", width: 34, height: 34, borderRadius: "50%", border: "4px solid #dc2626", background: "#fff", color: "#111", fontWeight: 900, fontSize: 14, lineHeight: 1 }}>
+              {speedLimit}
+            </span>
+          )}
         </div>
       )}
 
