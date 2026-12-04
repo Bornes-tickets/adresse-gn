@@ -26,13 +26,13 @@ export function nextOffRouteGate(
 ): { state: OffRouteGate; shouldReroute: boolean } {
   const cooldownMs = 90000;
   const clear = (): OffRouteGate => ({ ...gate, consecutive: 0, sinceMs: null, previousAt: sample.at });
-  // Require at least 55m separation from the route, with <=20m accuracy,
+  // Require at least 45m separation from the route, with <=20m accuracy,
   // plus motion already corroborated by the existing native movement gate.
   const reliable = sample.moving && sample.status === "off_route" &&
     Number.isFinite(sample.at) && sample.at >= 0 &&
     Number.isFinite(sample.accuracyM) && sample.accuracyM >= 0 && sample.accuracyM <= 20 &&
     sample.lateralMeters !== null && Number.isFinite(sample.lateralMeters) &&
-    sample.lateralMeters >= Math.max(55, sample.accuracyM * 2.5);
+    sample.lateralMeters >= Math.max(45, sample.accuracyM * 2.5);
   if (gate.previousAt !== null && (!Number.isFinite(sample.at) || sample.at <= gate.previousAt)) {
     return { state: gate, shouldReroute: false };
   }
@@ -42,7 +42,7 @@ export function nextOffRouteGate(
   const sinceMs = continuous ? gate.sinceMs! : sample.at;
   const consecutive = continuous ? gate.consecutive + 1 : 1;
   const cooled = gate.lastAttemptAt === null || sample.at - gate.lastAttemptAt >= cooldownMs;
-  const ready = consecutive >= 3 && sample.at - sinceMs >= 5000 && cooled;
+  const ready = consecutive >= 2 && sample.at - sinceMs >= 3000 && cooled;
   return {
     state: {
       consecutive: ready ? 0 : consecutive,

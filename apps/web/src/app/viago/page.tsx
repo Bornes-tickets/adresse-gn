@@ -108,6 +108,9 @@ function verifiedManeuvers(payload: unknown): ViagoManeuver[] {
   }
   return result;
 }
+function buzz(pattern: number | number[]) {
+  try { if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") navigator.vibrate(pattern); } catch { /* sans effet */ }
+}
 function maneuverTitle(m: ViagoManeuver): string {
   if (m.kind === "arrive") return "Vous arrivez à destination";
   if (m.kind === "roundabout") return m.exit ? `Rond-point : ${ORDINAL_FR[m.exit]} sortie` : "Abordez le rond-point";
@@ -1134,6 +1137,8 @@ export default function ViagoPage() {
     const controller = new AbortController();
     rerouteRequest.current = controller;
     setMessage("Écart à l’itinéraire confirmé : recherche d’un nouveau trajet…");
+    buzz([80, 60, 80]);
+    if (voiceEnabled) void speakViagoFrench("Recalcul de l'itinéraire.").catch(() => {});
     try {
       const response = await fetch("/viago-mobile/api/route", {
         method: "POST", cache: "no-store", signal: controller.signal,
@@ -1605,6 +1610,27 @@ export default function ViagoPage() {
         : "Dernière position routière confirmée (à l'arrêt)")
     : guidance.mode === "planned" ? "Depuis le départ prévu (indicatif)"
     : "Position routière non confirmée";
+  // Garde l'ecran allume pendant le guidage (re-demande apres retour au premier plan).
+  useEffect(() => {
+    if (!tracking) return;
+    let lock: { release: () => Promise<void> } | null = null;
+    let cancelled = false;
+    const nav = navigator as Navigator & { wakeLock?: { request: (t: "screen") => Promise<{ release: () => Promise<void> }> } };
+    const acquire = async () => {
+      try {
+        if (!nav.wakeLock || cancelled || document.visibilityState !== "visible") return;
+        lock = await nav.wakeLock.request("screen");
+      } catch { /* non supporte ou refuse : sans effet */ }
+    };
+    const onVisible = () => { if (document.visibilityState === "visible") void acquire(); };
+    void acquire();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", onVisible);
+      void lock?.release().catch(() => undefined);
+    };
+  }, [tracking]);
   // G1-P5-P1: only approved backend maneuver and moving, LIVE road position
   // can trigger speech; held, planned and uncertain fixes remain silent.
   useEffect(() => {
@@ -1617,6 +1643,7 @@ export default function ViagoPage() {
     });
     if (!planned) return;
     spokenVoiceKeys.current.add(planned.key);
+    buzz(planned.stage === "near" ? [120] : [50]);
     const announcedEpoch = voiceRouteEpoch.current;
     void speakViagoFrench(planned.text).then(() => {
       // Native TTS has accepted the command; actual audibility is field-tested.
