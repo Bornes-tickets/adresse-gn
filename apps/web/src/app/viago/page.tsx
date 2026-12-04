@@ -1693,8 +1693,16 @@ export default function ViagoPage() {
     lastConfirmed: lastConfirmedGuidance, nowMs: guidanceClock,
   });
   const confirmedRemainingM = tripEstimate.remainingMeters;
-  const displayedDurationS = tripEstimate.durationS;
-  const displayedArrivalAt = tripEstimate.arrivalAtMs;
+  // Ralentissements signales par la communaute sur la suite du trajet : estimation ajoutee au temps affiche.
+  const trafficAlongM = distance !== null && tripEstimate.remainingMeters !== null ? Math.max(0, distance - tripEstimate.remainingMeters) : 0;
+  const trafficDelayS = useMemo(() => {
+    if (!route || alerts.length === 0 || profile === "foot") return 0;
+    const delay: Partial<Record<AlertType, number>> = { traffic: 300, accident: 480 };
+    return alertsAhead(route, alerts, Math.floor(trafficAlongM / 100) * 100, 1e9)
+      .reduce((sum, a) => sum + (delay[a.alert.type] ?? 0), 0);
+  }, [route, alerts, profile, trafficAlongM]);
+  const displayedDurationS = tripEstimate.durationS !== null ? tripEstimate.durationS + trafficDelayS : null;
+  const displayedArrivalAt = tripEstimate.arrivalAtMs !== null ? tripEstimate.arrivalAtMs + trafficDelayS * 1000 : null;
   const chooseCandidate = (index: number) => {
     const c = candidates[index];
     if (!c || tracking) return;
@@ -1774,7 +1782,7 @@ export default function ViagoPage() {
           gpsAccuracy={gpsAccuracy}
           confirmed={guidance.mode !== "unconfirmed"}
           showRecenter={!follow}
-          roadNotice={alertNotice ?? roadNotice}
+          roadNotice={alertNotice ?? (trafficDelayS >= 120 ? `🚦 +${Math.round(trafficDelayS / 60)} min : ralentissements signalés sur le trajet` : null) ?? roadNotice}
           onReport={() => setReporting(true)}
           remaining={confirmedRemainingM !== null ? prettyDistance(confirmedRemainingM) : prettyDistance(distance)}
           remainingLabel={tripEstimate.source === "live" ? "Distance restante" : tripEstimate.source === "last_confirmed" ? "Restante · dernier GPS" : "Distance initiale"}

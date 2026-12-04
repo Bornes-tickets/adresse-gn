@@ -85,6 +85,25 @@ def _effective_speed(profile, speed_kmh, car_speed_kmh):
     return speed_kmh
 
 
+# Heures de pointe (Conakry = UTC+0) : ralentissement supplementaire, ESTIMATION seulement.
+RUSH_HOURS = ((7.0, 10.0), (16.5, 20.0))
+RUSH_FACTOR = {"car": 1.35, "motorcycle": 1.15}
+
+
+def _rush_factor(profile, speed_kmh, now=None) -> float:
+    import os
+    from datetime import datetime, timezone
+    if os.environ.get("VIAGO_RUSH_HOUR", "1").strip() in ("0", "false", "off"):
+        return 1.0
+    if speed_kmh is None or not math.isfinite(speed_kmh) or speed_kmh > 70.0:
+        return 1.0
+    moment = now or datetime.now(timezone.utc)
+    hour = moment.hour + moment.minute / 60.0
+    if any(a <= hour < b for a, b in RUSH_HOURS):
+        return RUSH_FACTOR.get(profile, 1.0)
+    return 1.0
+
+
 def _urban_factor(profile, speed_kmh) -> float:
     import os
     if os.environ.get("VIAGO_URBAN_SLOWDOWN", "1").strip() in ("0", "false", "off"):
@@ -145,7 +164,7 @@ def _seconds_for_state(*, state_id: int, profile: str,
     if length_m < 0 or speed_kmh <= 0:
         return None
 
-    seconds = length_m * 3.6 / speed_kmh * _urban_factor(profile, speed_kmh)
+    seconds = length_m * 3.6 / speed_kmh * _urban_factor(profile, speed_kmh) * _rush_factor(profile, speed_kmh)
 
     return seconds if math.isfinite(seconds) and seconds >= 0 else None
 
@@ -234,7 +253,7 @@ def _lines_for_portions(*, portions, profile: str,
             car_kmh = None if row[4] is None else float(row[4])
             speed = _effective_speed(profile, speed, car_kmh)
             if speed is not None and speed > 0 and math.isfinite(speed):
-                value = distance * 3.6 / speed * _urban_factor(profile, speed)
+                value = distance * 3.6 / speed * _urban_factor(profile, speed) * _rush_factor(profile, speed)
                 seconds = value if math.isfinite(value) and value >= 0 else None
         except (TypeError, ValueError, OverflowError):
             seconds = None
