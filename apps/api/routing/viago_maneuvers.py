@@ -32,10 +32,19 @@ WHERE e.source = ANY(%s::bigint[]) OR e.target = ANY(%s::bigint[])
 RING_JUNCTIONS = ("roundabout", "circular")
 
 SPEED_SQL = """
-SELECT way_id, maxspeed
+SELECT way_id, maxspeed, highway
 FROM maps_routing_stage.routing_ways
 WHERE way_id = ANY(%s::bigint[])
 """
+
+
+# Vitesses ESTIMEES par type de route quand OSM n'indique pas de limite (affichees avec « ~ »).
+DEFAULT_KMH = {
+    "motorway": 110, "motorway_link": 60, "trunk": 90, "trunk_link": 50,
+    "primary": 70, "primary_link": 50, "secondary": 60, "secondary_link": 40,
+    "tertiary": 50, "tertiary_link": 40, "unclassified": 40, "residential": 40,
+    "living_street": 20, "service": 20,
+}
 
 
 def _parse_kmh(value):
@@ -49,17 +58,23 @@ def _parse_kmh(value):
     return kmh if 10 <= kmh <= 140 else None
 
 
+def _limit_fields(limit):
+    return {"limit_kmh": limit[0], "limit_estimated": limit[1]}
+
+
 def _way_limits(cursor, way_ids):
-    """{way_id: km/h} ; {} en cas d'echec ou de forme inattendue."""
+    """{way_id: (km/h, estimee)} ; {} en cas d'echec ou de forme inattendue."""
     try:
         cursor.execute(SPEED_SQL, [sorted(way_ids)])
         limits = {}
         for row in cursor.fetchall():
-            if len(row) != 2:
+            if len(row) != 3:
                 return {}
             kmh = _parse_kmh(row[1])
             if kmh is not None:
-                limits[int(row[0])] = kmh
+                limits[int(row[0])] = (kmh, False)
+            elif row[2] in DEFAULT_KMH:
+                limits[int(row[0])] = (DEFAULT_KMH[row[2]], True)
         return limits
     except Exception:
         return {}
@@ -182,7 +197,7 @@ def graph_maneuvers(*, portions, segments, total_m, db_connection):
         known = {w: l for w, l in leg_len.items() if w in limits}
         leg_len.clear()
         if not known:
-            return None
+            return (None, False)
         return limits[max(known, key=known.get)]
     for i in range(len(portions)-1):
         state = int(portions[i][0]); next_state = int(portions[i+1][0])
@@ -205,7 +220,7 @@ def graph_maneuvers(*, portions, segments, total_m, db_connection):
                     skipped += 1
             nxt = edges[int(portions[b + 1][0]) // 2][0]
             result.append({"kind": "roundabout", "modifier": None, "exit": skipped + 1,
-                           "limit_kmh": take_limit(),
+                           **_limit_fields(take_limit()),
                            "distance_from_start_m": round(min(total_m, cumulative), 2),
                            "street_name": (meta.get(nxt) or (None, None))[1] or None})
         if i in ring_idx or (i + 1) in ring_idx:
@@ -230,7 +245,7 @@ def graph_maneuvers(*, portions, segments, total_m, db_connection):
             continue
         # Clockwise positive -> right; anticlockwise -> left.
         result.append({"kind": "turn", "modifier": "right" if angle > 0 else "left",
-                       "limit_kmh": take_limit(),
+                       **_limit_fields(take_limit()),
                        "distance_from_start_m": round(min(total_m, cumulative), 2),
                        "street_name": (meta.get(road_b[0]) or (None, None))[1] or None})
         if len(result) >= 498:
@@ -239,6 +254,6 @@ def graph_maneuvers(*, portions, segments, total_m, db_connection):
     if total_m > 0:
         last_len = segments[-1][1]
         leg_len[edges[int(portions[-1][0]) // 2][0]] = leg_len.get(edges[int(portions[-1][0]) // 2][0], 0.0) + (last_len if math.isfinite(last_len) and last_len > 0 else 0.0)
-        result.append({"kind": "arrive", "modifier": None, "limit_kmh": take_limit(),
+        result.append({"kind": "arrive", "modifier": None, **_limit_fields(take_limit()),
                        "distance_from_start_m": round(total_m, 2), "street_name": None})
     return result

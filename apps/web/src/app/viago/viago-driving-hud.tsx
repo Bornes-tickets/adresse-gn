@@ -15,6 +15,8 @@ type Props = {
   speed: number | null;
   /** Limite de vitesse du troncon en cours (km/h), si connue. */
   speedLimit?: number | null;
+  /** Limite estimee (type de route) : affichee avec « ~ », sans alerte de depassement. */
+  speedLimitEstimated?: boolean;
   /** Numero de sortie du prochain rond-point : dessine un rond-point au lieu de la fleche. */
   roundaboutExit?: number | null;
   gpsSignal: GpsSignal;
@@ -45,7 +47,7 @@ type Props = {
 
 /** Presentational-only HUD. Receives real navigation data; never derives a turn or GPS fix. */
 export default function ViagoDrivingHud(props: Props) {
-  const { instruction, arrow, turnDistance, distanceQualifier, destination, following, speed, speedLimit = null, roundaboutExit = null, gpsSignal,
+  const { instruction, arrow, turnDistance, distanceQualifier, destination, following, speed, speedLimit = null, speedLimitEstimated = false, roundaboutExit = null, gpsSignal,
     gpsAccuracy, remaining, duration, durationLabel, arrival,
     confirmed = true, roadNotice = null, showRecenter = false, voiceEnabled, canReplayVoice, voiceReplayBusy, onReplayVoice,
     voiceError, onToggleVoice, onFollow, onOverview, onStop, onReport } = props;
@@ -123,11 +125,11 @@ export default function ViagoDrivingHud(props: Props) {
 
       {speed !== null && (
         <div className={driving.speed} aria-label={`Vitesse GPS ${speed} kilomètres par heure`}>
-          <span className={driving.speedNumber} style={speedLimit !== null && speed > speedLimit + 5 ? { color: "#dc2626" } : undefined}>{speed}</span><span className={driving.speedUnit}>km/h</span>
+          <span className={driving.speedNumber} style={speedLimit !== null && !speedLimitEstimated && speed > speedLimit + 5 ? { color: "#dc2626" } : undefined}>{speed}</span><span className={driving.speedUnit}>km/h</span>
           {speedLimit !== null && (
-            <span aria-label={`Limite ${speedLimit} kilomètres par heure`} title="Limite de vitesse"
-              style={{ marginLeft: 8, display: "inline-flex", alignItems: "center", justifyContent: "center", width: 34, height: 34, borderRadius: "50%", border: "4px solid #dc2626", background: "#fff", color: "#111", fontWeight: 900, fontSize: 14, lineHeight: 1 }}>
-              {speedLimit}
+            <span aria-label={`${speedLimitEstimated ? "Limite estimée" : "Limite"} ${speedLimit} kilomètres par heure`} title={speedLimitEstimated ? "Limite estimée selon le type de route" : "Limite de vitesse"}
+              style={{ marginLeft: 8, display: "inline-flex", alignItems: "center", justifyContent: "center", width: 34, height: 34, borderRadius: "50%", border: speedLimitEstimated ? "4px dashed #f59e0b" : "4px solid #dc2626", background: "#fff", color: "#111", fontWeight: 900, fontSize: 14, lineHeight: 1 }}>
+              {speedLimitEstimated ? `~${speedLimit}` : speedLimit}
             </span>
           )}
         </div>

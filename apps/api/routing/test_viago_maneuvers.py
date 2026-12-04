@@ -62,13 +62,15 @@ class SpeedLimitTests(unittest.TestCase):
         db = MagicMock()
         cur = db.cursor.return_value.__enter__.return_value
         # topology, way meta (3-tuples), speeds (2-tuples)
-        cur.fetchall.side_effect = [[(10,100,1,2),(11,200,2,3)], [(100,None,'A'),(200,None,'B')], [(100,'50'),(200,'30')]]
+        cur.fetchall.side_effect = [[(10,100,1,2),(11,200,2,3)], [(100,None,'A'),(200,None,'B')], [(100,'50','primary'),(200,None,'residential')]]
         result = graph_maneuvers(
             portions=[(20,0,1),(22,0,1)],
             segments=[([[0,0],[0.001,0]],111.2), ([[0.001,0],[0.001,0.001]],111.2)],
             total_m=222.4, db_connection=db)
         self.assertEqual(result[0]['limit_kmh'], 50)
-        self.assertEqual(result[-1]['limit_kmh'], 30)
+        self.assertFalse(result[0]['limit_estimated'])
+        self.assertEqual(result[-1]['limit_kmh'], 40)
+        self.assertTrue(result[-1]['limit_estimated'])
 
 class RoundaboutTests(unittest.TestCase):
     def _db(self, edges, ways, exits):
