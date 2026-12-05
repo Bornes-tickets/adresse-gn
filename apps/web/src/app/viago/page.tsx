@@ -367,6 +367,7 @@ export default function ViagoPage() {
   const [gpsSignal, setGpsSignal] = useState<GpsSignal>("idle");
   const [gpsAccuracy, setGpsAccuracy] = useState<number | null>(null);
   const [gpsSpeedKmh, setGpsSpeedKmh] = useState<number | null>(null);
+  const searchToken = useRef(0);
   const pendingSave = useRef<"home" | "work" | null>(null);
   const [saved, setSaved] = useState<SavedPlaces>({ home: null, work: null, recents: [] });
   useEffect(() => { setSaved(loadSavedPlaces()); }, []);
@@ -666,7 +667,7 @@ export default function ViagoPage() {
   }
 
   // Recherche generique (etapes) : coordonnees, Adresse GN ou lieu (Nominatim, limite a la Guinee).
-  async function lookupQuery(q: string): Promise<Place[]> {
+  async function lookupQuery(q: string, onPartial?: (places: Place[]) => void): Promise<Place[]> {
     const coordinate = parseCoordinates(q);
     if (coordinate) return [{ place_id: -1, display_name: "Point GPS", lat: String(coordinate.lat), lon: String(coordinate.lng) }];
     if (looksLikeAddressGN(q)) {
@@ -679,9 +680,12 @@ export default function ViagoPage() {
       return [{ place_id: -2, display_name: r.name || r.business_name || `Adresse GN ${r.public_number}`, lat: String(r.lat), lon: String(r.lng) }];
     }
     if (q.length < 2) throw new Error("Saisissez au moins deux caractères.");
+    // Adresse GN (notre serveur, rapide) s'affiche tout de suite ; OSM (service public, parfois lent) s'ajoute s'il repond en moins de 4 s.
+    const agnPromise = searchNamedPlaces(q);
+    if (onPartial) void agnPromise.then((list) => { if (list.length > 0) onPartial(list); }).catch(() => undefined);
     const [agn, osm] = await Promise.allSettled([
-      searchNamedPlaces(q),
-      q.length < 3 ? Promise.resolve([] as Place[]) : fetch(`https://nominatim.openstreetmap.org/search?format=json&countrycodes=gn&limit=5&q=${encodeURIComponent(q)}`, { headers: { Accept: "application/json" } })
+      agnPromise,
+      q.length < 3 ? Promise.resolve([] as Place[]) : fetch(`https://nominatim.openstreetmap.org/search?format=json&countrycodes=gn&limit=5&q=${encodeURIComponent(q)}`, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(4000) })
         .then(async (res) => { if (!res.ok) throw new Error("osm"); return await res.json() as Place[]; }),
     ]);
     const named = agn.status === "fulfilled" ? agn.value : [];
@@ -926,7 +930,13 @@ export default function ViagoPage() {
         return;
       }
       // Lieux Adresse GN d'abord (par nom), puis OSM sur validation explicite (limitation du service public OSM).
-      const results = await lookupQuery(q);
+      const token = ++searchToken.current;
+      const results = await lookupQuery(q, (partial) => {
+        if (token !== searchToken.current) return;
+        setPlaces(partial);
+        setSearching(false);
+      });
+      if (token !== searchToken.current) return;
       setPlaces(results);
       if (results.length === 0) setMessage("Aucun lieu trouvé. Choisissez un point sur la carte.");
     } catch (error) {

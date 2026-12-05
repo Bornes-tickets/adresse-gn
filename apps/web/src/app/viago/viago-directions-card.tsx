@@ -101,7 +101,7 @@ export default function ViagoDirectionsCard(props: Props) {
           )}
           {props.searching && (
             <p className="px-4 py-3 text-sm text-sky-100">
-              Recherche…{props.slowSearch && <span className="mt-1 block text-xs">Le service Adresse GN se réveille, cela peut prendre jusqu’à une minute la première fois.</span>}
+              Recherche…{props.slowSearch && <span className="mt-1 block text-xs">Connexion lente : la recherche peut prendre quelques secondes.</span>}
             </p>
           )}
           {props.suggestions.map((s) => (
