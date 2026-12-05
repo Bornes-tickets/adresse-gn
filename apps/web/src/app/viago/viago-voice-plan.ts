@@ -6,6 +6,12 @@ export type VoiceManeuver = {
   modifier: "left" | "right" | "straight" | "slight_left" | "slight_right" | "sharp_left" | "sharp_right" | "uturn" | null;
   exit?: number | null;
   streetName?: string | null;
+  /** Cote de la destination par rapport au sens de marche (maneuvre "arrive"). */
+  arriveSide?: "left" | "right" | null;
+  /** Manoeuvre suivante si elle est proche (virages enchaines), avec l'ecart en metres. */
+  then?: { kind: VoiceManeuver["kind"]; modifier: VoiceManeuver["modifier"]; exit?: number | null; gapM: number } | null;
+  /** Ecart avec la manoeuvre precedente (m), pour annoncer "ensuite" juste apres un virage. */
+  prevGapM?: number | null;
 };
 const ORDINAL = ["", "première", "deuxième", "troisième", "quatrième", "cinquième", "sixième", "septième", "huitième"];
 export type VoiceAnnouncement = { key: string; text: string; stage: "long" | "far" | "approach" | "near" };
@@ -23,6 +29,19 @@ export type VoicePlanInput = {
   routeEpoch: number;
   spoken: ReadonlySet<string>;
 };
+function sideText(m: VoiceManeuver): string {
+  return m.arriveSide === "left" ? "votre destination est à gauche"
+    : m.arriveSide === "right" ? "votre destination est à droite" : "";
+}
+function sideShort(m: VoiceManeuver): string {
+  return m.arriveSide === "left" ? "sur votre gauche" : m.arriveSide === "right" ? "sur votre droite" : "";
+}
+function thenText(m: VoiceManeuver): string {
+  const t = m.then;
+  if (!t || t.kind === "arrive" || t.kind === "depart" || t.kind === "continue") return "";
+  const a = actionForVoice({ kind: t.kind, modifier: t.modifier, exit: t.exit });
+  return a ? `, puis ${a}` : "";
+}
 function actionForVoice(m: VoiceManeuver): string | null {
   if (m.kind === "depart") return null;
   if (m.kind === "arrive") return "vous arrivez à destination";
@@ -78,8 +97,8 @@ export function planViagoVoice(input: VoicePlanInput): VoiceAnnouncement | null 
           ? `Continuez tout droit, destination dans environ ${dist}.`
           : `Continuez tout droit pendant environ ${dist}.`)
       : (input.maneuver.kind === "arrive"
-          ? `Destination dans environ ${dist}.`
-          : `Dans environ ${dist}, ${action}${where}.`);
+          ? `Destination dans environ ${dist}${sideShort(input.maneuver) ? `, ${sideShort(input.maneuver)}` : ""}.`
+          : `Dans environ ${dist}, ${action}${where}${thenText(input.maneuver)}.`);
     return {key: farKey, text: farText, stage: stageFar as VoiceAnnouncement["stage"]};
   }
   // Do not announce a turn inside the uncertainty radius of the GPS fix.
@@ -96,9 +115,14 @@ export function planViagoVoice(input: VoicePlanInput): VoiceAnnouncement | null 
   if (stage === "approach" && input.spoken.has(`${input.routeEpoch}:${input.nextIndex}:near`)) return null;
   // At near range with good accuracy, avoid a delayed 'approach' instruction.
   const meters = Math.max(10, Math.round(input.distanceM / 10) * 10);
+  const side = sideText(input.maneuver);
+  const chained = input.maneuver.prevGapM != null && input.maneuver.prevGapM <= 250 &&
+    input.distanceM <= input.maneuver.prevGapM + 30;
   const text = input.maneuver.kind === "arrive"
-    ? (stage === "near" ? "Vous arrivez à destination." : `Destination dans environ ${meters} mètres.`)
-    : `Dans environ ${meters} mètres, ${action}${input.maneuver.streetName ? `, vers ${input.maneuver.streetName}` : ""}.`;
+    ? (stage === "near"
+        ? (side ? `Vous êtes arrivé, ${side}.` : "Vous arrivez à destination.")
+        : `Destination dans environ ${meters} mètres${sideShort(input.maneuver) ? `, ${sideShort(input.maneuver)}` : ""}.`)
+    : `${chained ? "Ensuite, d" : "D"}ans environ ${meters} mètres, ${action}${input.maneuver.streetName ? `, vers ${input.maneuver.streetName}` : ""}${thenText(input.maneuver)}.`;
   return {key,text,stage};
 }
 

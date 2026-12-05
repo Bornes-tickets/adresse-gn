@@ -1650,6 +1650,44 @@ export default function ViagoPage() {
   const followingManeuver = guidance.nextIndex >= 0
     ? (maneuvers[guidance.nextIndex + 1] ?? null) : null;
   const metersToManeuver = guidance.metersToTurn;
+  // Cote de la destination (gauche/droite) selon le sens de marche en fin de trajet.
+  const arriveSide = useMemo<"left" | "right" | null>(() => {
+    if (!route || route.length < 2 || !end) return null;
+    const last = route[route.length - 1];
+    const k = Math.cos((last.lat * Math.PI) / 180);
+    let prev = route[route.length - 2];
+    for (let i = route.length - 2; i >= 0; i -= 1) {
+      prev = route[i];
+      if (Math.hypot((last.lng - prev.lng) * k, last.lat - prev.lat) * 111320 >= 6) break;
+    }
+    const dx = (last.lng - prev.lng) * k, dy = last.lat - prev.lat;
+    const vx = (end.lng - last.lng) * k, vy = end.lat - last.lat;
+    const vm = Math.hypot(vx, vy) * 111320;
+    const dm = Math.hypot(dx, dy) * 111320;
+    if (vm < 6 || dm < 1) return null;
+    const sin = (dx * vy - dy * vx) / (Math.hypot(dx, dy) * Math.hypot(vx, vy));
+    if (Math.abs(sin) < 0.25) return null;
+    return sin > 0 ? "left" : "right";
+  }, [route, end]);
+  // Manoeuvre enrichie pour la voix : cote d'arrivee et virages enchaines.
+  const voiceManeuver = useMemo(() => {
+    if (!nextManeuver) return null;
+    const idx = guidance.nextIndex;
+    const gapOf = (a: ViagoManeuver | null | undefined, b: ViagoManeuver | null | undefined) =>
+      a && b ? b.distanceFromStartM - a.distanceFromStartM : null;
+    const chainM = profile === "foot" ? 60 : profile === "motorcycle" ? 150 : 200;
+    const nextGap = gapOf(nextManeuver, followingManeuver);
+    const prevM = idx > 0 ? maneuvers[idx - 1] : null;
+    const prevGap = prevM && prevM.kind !== "depart" ? gapOf(prevM, nextManeuver) : null;
+    return {
+      ...nextManeuver,
+      arriveSide: nextManeuver.kind === "arrive" ? arriveSide : null,
+      then: followingManeuver && nextGap !== null && nextGap <= chainM
+        ? { kind: followingManeuver.kind, modifier: followingManeuver.modifier,
+            exit: followingManeuver.exit ?? null, gapM: nextGap } : null,
+      prevGapM: prevGap,
+    };
+  }, [nextManeuver, followingManeuver, maneuvers, guidance.nextIndex, profile, arriveSide]);
   const guidanceDistanceLabel = guidance.mode === "live" ? "Suivi GPS routier confirmé"
     : guidance.mode === "held" ? (profile === "foot" && motionPhase === "moving"
         ? "Dernier point routier confirmé (marche en cours)"
@@ -1684,7 +1722,7 @@ export default function ViagoPage() {
       enabled: voiceEnabled, tracking, profile,
       guidanceMode: guidance.mode, gpsSignal, motionPhase,
       accuracyM: gpsAccuracy, distanceM: guidance.metersToTurn,
-      nextIndex: guidance.nextIndex, maneuver: nextManeuver,
+      nextIndex: guidance.nextIndex, maneuver: voiceManeuver,
       routeEpoch: voiceRouteEpoch.current, spoken: spokenVoiceKeys.current,
     });
     if (!planned) return;
@@ -1704,7 +1742,7 @@ export default function ViagoPage() {
       setVoiceEnabled(false);
     });
   }, [tracking, voiceEnabled, profile, guidance.mode, guidance.metersToTurn,
-      guidance.nextIndex, nextManeuver, gpsSignal, gpsAccuracy, motionPhase]);
+      guidance.nextIndex, voiceManeuver, gpsSignal, gpsAccuracy, motionPhase]);
 
   // G1-P5-P3: re-listen only to a recent, already accepted instruction for
   // this exact route and maneuver; never replay a speculative/held position.
