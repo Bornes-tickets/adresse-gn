@@ -54,6 +54,13 @@ if ! systemd-run --wait --pipe --collect --quiet -p User=viagoapi -p Environment
   rollback
 fi
 
+echo "== Tests de calcul (duree + manoeuvres)"
+if ! systemd-run --wait --pipe --collect --quiet -p User=viagoapi -p EnvironmentFile=/etc/viago/viago.env \
+     -p WorkingDirectory="$APP" -p PrivateTmp=no "$VENV/bin/python" manage.py shell -c \
+     "import sys,unittest; r=unittest.TextTestRunner(verbosity=1).run(unittest.defaultTestLoader.loadTestsFromNames(['routing.test_viago_geometry','routing.test_viago_maneuvers'])); sys.exit(0 if r.wasSuccessful() else 1)"; then
+  rollback
+fi
+
 echo "== Redemarrage"
 systemctl restart "$SERVICE"
 sleep 4
