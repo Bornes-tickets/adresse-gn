@@ -136,6 +136,25 @@ def _effective_speed(profile, speed_kmh, car_speed_kmh):
     return _road_boost(speed) if profile in ("car", "motorcycle") else speed
 
 
+# Heures de pointe (UTC = heure de Conakry) : duree majoree, ESTIMATION. VIAGO_RUSH_HOUR=0 coupe.
+RUSH_HOURS = ((7.0, 10.0), (16.5, 20.0))
+RUSH_FACTOR = {"car": 1.35, "motorcycle": 1.15}
+
+
+def _rush_factor(profile, speed_kmh, now=None) -> float:
+    import os
+    from datetime import datetime, timezone
+    if os.environ.get("VIAGO_RUSH_HOUR", "1").strip() in ("0", "false", "off"):
+        return 1.0
+    if speed_kmh is None or not math.isfinite(speed_kmh) or speed_kmh > 70.0:
+        return 1.0
+    moment = now or datetime.now(timezone.utc)
+    hour = moment.hour + moment.minute / 60.0
+    if any(a <= hour < b for a, b in RUSH_HOURS):
+        return RUSH_FACTOR.get(profile, 1.0)
+    return 1.0
+
+
 def _urban_factor(profile, speed_kmh) -> float:
     import os
     if os.environ.get("VIAGO_URBAN_SLOWDOWN", "1").strip() in ("0", "false", "off"):
