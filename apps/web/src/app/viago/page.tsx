@@ -1005,6 +1005,12 @@ export default function ViagoPage() {
 
   const calculate = useCallback(async () => {
     if (!start || !end) return;
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      // Hors ligne : pas de calcul possible (il se fait sur le serveur). Message clair, sans attente.
+      setBusy(false);
+      setMessage("Pas de connexion : l'itinéraire se calcule en ligne. Calculez-le avant de partir.");
+      return;
+    }
     routeRequest.current?.abort();
     const controller = new AbortController();
     routeRequest.current = controller;
@@ -2045,7 +2051,7 @@ export default function ViagoPage() {
       {!tracking && !previewShown && (
         <div className="pointer-events-none absolute inset-x-3 bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] z-[520] mx-auto max-w-[460px]">
           <div className="pointer-events-auto rounded-2xl bg-white px-4 py-3 text-sm text-slate-700 shadow-[0_6px_24px_rgba(10,30,50,0.22)]">
-            {busy ? "Calcul de l’itinéraire…" : start && end ? "Calcul de l’itinéraire…" : !start && !end ? "Saisissez une destination, une Adresse GN, ou touchez la carte." : !end ? "Choisissez la destination." : "Choisissez le point de départ."}
+            {typeof navigator !== "undefined" && navigator.onLine === false && start && end ? "Hors connexion : l’itinéraire ne peut pas être calculé. Reconnectez-vous." : busy ? "Calcul de l’itinéraire…" : start && end ? "Calcul de l’itinéraire…" : !start && !end ? "Saisissez une destination, une Adresse GN, ou touchez la carte." : !end ? "Choisissez la destination." : "Choisissez le point de départ."}
           </div>
         </div>
       )}
