@@ -1,6 +1,11 @@
+# Adresse GN (apps/web, Next.js) sur Netlify. Monorepo : installation et build depuis la racine.
 [build]
   command = "npm run build --workspace apps/web"
+  publish = "apps/web/.next"
 
 [build.environment]
-  NITRO_PRESET = "netlify"
   NODE_VERSION = "22"
+  NEXT_TELEMETRY_DISABLED = "1"
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"
