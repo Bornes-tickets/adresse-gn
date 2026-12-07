@@ -347,6 +347,125 @@ def _legacy_customer_order_pending(
     return legacy
 
 
+def _adopt_legacy_customer_order_assignment(
+    *,
+    task: dict[str, Any],
+    legacy: dict[str, Any],
+    actor_id: str,
+    agent_id: str,
+) -> dict[str, Any]:
+    """La commande a deja ete traitee par l'ancien circuit (H2) : on reprend son etat.
+
+    L'ancien enregistrement n'est plus `pending` (affecte/planifie depuis l'ancien ecran) alors que la
+    tache generique est restee `pending`. Plutot que de bloquer, la tache adopte la balise, l'agent et la
+    date deja attribues, uniquement si c'est le meme agent et si la balise est coherente. Sinon : refus
+    avec un message explicite. Aucune nouvelle balise n'est reservee.
+    """
+    legacy_status = str(legacy["status"])
+    if (
+        legacy_status not in {"assigned", "planned"}
+        or legacy["beacon_id"] is None
+        or legacy["assigned_agent_id"] is None
+    ):
+        raise PhysicalWorkflowStateError(
+            "Cette commande n est plus en attente dans l ancien circuit "
+            f"(statut : {legacy_status}) : elle ne peut pas etre affectee ici."
+        )
+    if str(legacy["assigned_agent_id"]) != str(agent_id):
+        raise PhysicalWorkflowStateError(
+            "Cette commande est deja affectee a un autre agent depuis l ancien ecran. "
+            "Utilisez la reaffectation pour la changer."
+        )
+
+    beacon = _load_stock_beacon_for_update(
+        beacon_id=str(legacy["beacon_id"])
+    )
+    if (
+        str(beacon["status"]) != "assigned"
+        or str(beacon["assigned_agent_id"]) != str(agent_id)
+    ):
+        raise PhysicalWorkflowStateError(
+            "Etat incoherent entre l ancien circuit et la balise de cette commande : "
+            "verifiez la balise avant de continuer."
+        )
+
+    scheduled_at = (
+        legacy["scheduled_at"] if legacy_status == "planned" else None
+    )
+    new_status = "planned" if scheduled_at is not None else "assigned"
+
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """
+            UPDATE public.installation_tasks
+            SET
+                beacon_id = %s,
+                assigned_agent_id = %s,
+                scheduled_at = %s,
+                status = %s,
+                updated_at = NOW()
+            WHERE id = %s
+              AND status = 'pending'
+              AND beacon_id IS NULL
+              AND assigned_agent_id IS NULL
+              AND scheduled_at IS NULL
+              AND installation_id IS NULL
+              AND installed_at IS NULL
+              AND completed_at IS NULL
+            """,
+            [
+                str(legacy["beacon_id"]),
+                agent_id,
+                scheduled_at,
+                new_status,
+                task["id"],
+            ],
+        )
+        if cursor.rowcount != 1:
+            raise PhysicalWorkflowStateError(
+                "La tâche générique a été modifiée concurremment."
+            )
+
+    _set_request_in_progress(request_id=str(task["request_id"]))
+
+    _insert_audit(
+        actor_id=actor_id,
+        action="installation_task.adopt_legacy_h2.supervisor.v1",
+        task_id=str(task["id"]),
+        before={
+            "status": "pending",
+            "beacon_id": None,
+            "assigned_agent_id": None,
+            "request_status": str(task["request_status"]),
+        },
+        after={
+            "status": new_status,
+            "beacon_id": str(legacy["beacon_id"]),
+            "assigned_agent_id": str(agent_id),
+            "scheduled_at": scheduled_at,
+            "request_status": "in_progress",
+            "source_type": "customer_order",
+            "legacy_h2_pending_id": str(legacy["id"]),
+            "legacy_h2_status": legacy_status,
+        },
+    )
+
+    return {
+        "ok": True,
+        "status": new_status,
+        "idempotent": False,
+        "adopted_legacy": True,
+        "installation_task_id": str(task["id"]),
+        "request_id": str(task["request_id"]),
+        "request_reference": str(task["reference"]),
+        "beacon_id": str(legacy["beacon_id"]),
+        "public_number": str(beacon["public_number"]),
+        "agent_id": str(agent_id),
+        "source_type": "customer_order",
+        "legacy_h2_bridge": True,
+    }
+
+
 @transaction.atomic
 def assign_generic_installation_task(
     *,
@@ -395,6 +514,18 @@ def assign_generic_installation_task(
         )
 
     _assert_task_shape_for_initial_assignment(task)
+
+    # Commande deja traitee par l'ancien circuit : on reprend son etat (ou on refuse clairement),
+    # avant toute verification du stock choisi, qui ne serait pas utilise.
+    if str(task["source_type"]) == "customer_order":
+        early_legacy = _legacy_customer_order_pending(task=task)
+        if str(early_legacy["status"]) != "pending":
+            return _adopt_legacy_customer_order_assignment(
+                task=task,
+                legacy=early_legacy,
+                actor_id=actor_id,
+                agent_id=agent_id,
+            )
 
     beacon = _load_stock_beacon_for_update(
         beacon_id=stock_beacon_id
