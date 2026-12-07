@@ -606,6 +606,13 @@ def _make_viago_route_impl(*, start_longitude: float, start_latitude: float,
         "total_cost": float(selected["total_cost"]),
     }
 
+    # Diagnostic : ecart entre le point GPS demande et son projete sur le graphe.
+    # Un ecart eleve = le graphe n'a pas la route sur laquelle roule l'utilisateur.
+    try:
+        route_result["start_snap_distance_m"] = round(float(start["distance_m"]), 1)
+    except (KeyError, TypeError, ValueError):
+        pass
+
     # Guidance is optional: topology or routing metadata failures must never
     # invalidate a verified path. No guessed turns from bends in a polyline.
     try:

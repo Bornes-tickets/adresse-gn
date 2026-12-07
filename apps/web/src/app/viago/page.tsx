@@ -67,6 +67,7 @@ type RouteResult = {
   message?: string;
   maneuvers?: unknown;
   surface?: unknown;
+  start_snap_distance_m?: number;
 };
 
 // P6-C6: certified, explicit backend instructions only. Never derive turns from polyline curvature.
@@ -256,6 +257,13 @@ export default function ViagoPage() {
   const [arrivalAt, setArrivalAt] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [offRouteUi, setOffRouteUi] = useState(false);
+  // Messages d'information : disparaissent seuls (les erreurs restent jusqu'a fermeture).
+  useEffect(() => {
+    if (!message || !/^(Itinéraire recalculé|Écart à l’itinéraire confirmé|Recalcul indisponible)/.test(message)) return;
+    const t = window.setTimeout(() => setMessage((m) => (m === message ? null : m)), 6000);
+    return () => window.clearTimeout(t);
+  }, [message]);
   const [startQuery, setStartQuery] = useState("");
   const [endQuery, setEndQuery] = useState("");
   const [searchRole, setSearchRole] = useState<PointRole>("end");
@@ -424,12 +432,13 @@ export default function ViagoPage() {
   const [telemetryCopyStatus, setTelemetryCopyStatus] = useState("");
   // Diagnostic du pipeline de suivi (aucune coordonnée) : où le suivi se bloque-t-il ?
   const newGpsDbg = () => ({
-    phase: "-", spd: null as number | null, acc: null as number | null,
+    ver: "gps-r3", phase: "-", spd: null as number | null, acc: null as number | null,
     route: "-", cont: true, lock: "-", confirmed: 0, contFail: 0,
     routes: {} as Record<string, number>, locks: {} as Record<string, number>,
     // Mesures de reponse : delai avant le 1er etat "en mouvement" et recalculs (secondes).
     t0: Date.now(), firstMovingS: null as number | null,
     rerouteAsked: 0, rerouteOk: 0, rerouteFail: 0,
+    snapLastM: null as number | null, snapMaxM: null as number | null, offRouteMs: 0,
     rerouteLastS: null as number | null, rerouteMaxS: null as number | null,
   });
   const gpsDbg = useRef(newGpsDbg());
@@ -1181,6 +1190,8 @@ export default function ViagoPage() {
 
   // G1-P4: verified, local routing only. Keep the last route if the retry fails.
   // The source is a fresh GPS fix after three independent off-route confirmations.
+  const rerouteStreak = useRef(0);
+  const lastRerouteOkAt = useRef(0);
   const recalculateFromGps = useCallback(async (position: ViagoPoint, generation: number) => {
     if (!end || rerouteRequest.current !== null || watchGeneration.current !== generation ||
         pointDistanceM(position, end) <= 60) return;
@@ -1259,6 +1270,19 @@ export default function ViagoPage() {
       setDuration(newDuration);
       setArrivalAt(newDuration !== null ? Date.now() + newDuration * 1000 : null);
       noteReroute(true);
+      // Recalculs rapproches = le nouveau trajet ne nous rattrape pas : on espace les essais
+      // (15 s -> 30 s -> 60 s) au lieu de boucler.
+      const okNow = Date.now();
+      rerouteStreak.current = okNow - lastRerouteOkAt.current < 45000 ? rerouteStreak.current + 1 : 0;
+      lastRerouteOkAt.current = okNow;
+      rerouteGate.current = { ...rerouteGate.current, cooldownMs: Math.min(60000, 15000 * 2 ** rerouteStreak.current) };
+      if (gpsTelemetry.current) {
+        const d = gpsDbg.current;
+        if (typeof data.start_snap_distance_m === "number") {
+          d.snapLastM = data.start_snap_distance_m;
+          d.snapMaxM = Math.max(d.snapMaxM ?? 0, data.start_snap_distance_m);
+        }
+      }
       setMessage("Itinéraire recalculé. Guidage GPS poursuivi.");
       // Apres l'effet [route] qui coupe la parole en cours.
       if (voiceEnabled) setTimeout(() => { void speakViagoFrench("Itinéraire recalculé.").catch(() => {}); }, 400);
@@ -1500,6 +1524,7 @@ export default function ViagoPage() {
             if (confirmedResult?.status === "on_route") d.confirmed++;
           }
           setGpsSignal("valid");
+          setOffRouteUi(androidNative && result?.status === "off_route" && accuracy <= 25);
           // G1-P3: speed is displayed only after corroborated motion. Prefer
           // Android's speed when plausible; otherwise derive it from two
           // accepted route positions, not from raw GPS drift or camera motion.
@@ -1946,6 +1971,7 @@ export default function ViagoPage() {
           gpsSignal={gpsSignal}
           gpsAccuracy={gpsAccuracy}
           confirmed={guidance.mode !== "unconfirmed"}
+          offRoute={offRouteUi}
           showRecenter={!follow}
           roadNotice={alertNotice ?? (trafficDelayS >= 120 ? `🚦 +${Math.round(trafficDelayS / 60)} min : ralentissements signalés sur le trajet` : null) ?? roadNotice}
           onReport={() => setReporting(true)}
@@ -2000,7 +2026,7 @@ export default function ViagoPage() {
               <p>Mouvement : {dbgSnap.phase} · GPS {dbgSnap.spd ?? "--"} km/h</p>
               <p>Route : {Object.entries(dbgSnap.routes).map(([k, v]) => `${k} ${v}`).join(", ") || "--"}</p>
               <p>Continuité refusée : {dbgSnap.contFail} · Positions confirmées : {dbgSnap.confirmed}</p>
-              <p>Verrouillage : {dbgSnap.firstMovingS ?? "--"} s · Recalculs : {dbgSnap.rerouteOk}/{dbgSnap.rerouteAsked} (dernier {dbgSnap.rerouteLastS ?? "--"} s, max {dbgSnap.rerouteMaxS ?? "--"} s)</p>
+              <p>Verrouillage : {dbgSnap.firstMovingS ?? "--"} s · Recalculs : {dbgSnap.rerouteOk}/{dbgSnap.rerouteAsked} (dernier {dbgSnap.rerouteLastS ?? "--"} s, max {dbgSnap.rerouteMaxS ?? "--"} s) · Écart départ : {dbgSnap.snapLastM ?? "--"} m (max {dbgSnap.snapMaxM ?? "--"})</p>
               <p>Verrou route : {Object.entries(dbgSnap.locks).map(([k, v]) => `${k} ${v}`).join(", ") || "--"}</p>
               <p>Signal actuel : {telemetryReport.staleNow === null ? "En attente" : telemetryReport.staleNow ? "Ancien" : "Récent"}</p>
               <p className="mt-1 text-[10px] text-slate-500">Aucune coordonnée enregistrée. Statistiques en mémoire uniquement, effacées à la fermeture du diagnostic.</p>

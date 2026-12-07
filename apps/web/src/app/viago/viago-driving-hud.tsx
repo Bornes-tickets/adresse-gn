@@ -6,6 +6,8 @@ import driving from "./viago-driving-c11.module.css";
 type GpsSignal = "idle" | "waiting" | "valid" | "imprecise" | "stale" | "invalid";
 
 type Props = {
+  /** Position GPS precise mais hors du trace : on ne dit pas « recherche du signal ». */
+  offRoute?: boolean;
   instruction: string;
   arrow: string;
   turnDistance: string | null;
@@ -49,7 +51,7 @@ type Props = {
 export default function ViagoDrivingHud(props: Props) {
   const { instruction, arrow, turnDistance, distanceQualifier, destination, following, speed, speedLimit = null, speedLimitEstimated = false, roundaboutExit = null, gpsSignal,
     gpsAccuracy, remaining, duration, durationLabel, arrival,
-    confirmed = true, roadNotice = null, showRecenter = false, voiceEnabled, canReplayVoice, voiceReplayBusy, onReplayVoice,
+    confirmed = true, offRoute = false, roadNotice = null, showRecenter = false, voiceEnabled, canReplayVoice, voiceReplayBusy, onReplayVoice,
     voiceError, onToggleVoice, onFollow, onOverview, onStop, onReport } = props;
   const accuracy = gpsAccuracy === null ? "" : ` · ±${Math.round(gpsAccuracy)} m`;
   const searching = !confirmed;
@@ -61,7 +63,7 @@ export default function ViagoDrivingHud(props: Props) {
         <header className={driving.searchPill} role="status" aria-live="polite">
           <span className={driving.searchDot} aria-hidden="true" />
           <div className={driving.searchText}>
-            <strong>Recherche du signal GPS…</strong>
+            <strong>{offRoute ? "Hors itinéraire · recalcul…" : "Recherche du signal GPS…"}</strong>
             <span>{destination}{accuracy}</span>
           </div>
         </header>

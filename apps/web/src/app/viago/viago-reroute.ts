@@ -7,6 +7,8 @@ export type OffRouteGate = {
   sinceMs: number | null;
   previousAt: number | null;
   lastAttemptAt: number | null;
+  /** Delai minimum entre deux recalculs ; augmente si les recalculs ne rattrapent pas la route. */
+  cooldownMs?: number;
 };
 export type OffRouteSample = {
   at: number;
@@ -24,7 +26,7 @@ export function nextOffRouteGate(
   gate: OffRouteGate,
   sample: OffRouteSample,
 ): { state: OffRouteGate; shouldReroute: boolean } {
-  const cooldownMs = 15000;
+  const cooldownMs = gate.cooldownMs ?? 15000;
   const clear = (): OffRouteGate => ({ ...gate, consecutive: 0, sinceMs: null, previousAt: sample.at });
   // Ecart >= max(25 m, 3 x precision) avec precision <= 25 m, en mouvement
   // (verrou de mouvement OU vitesse Doppler >= 2 m/s, fournie par l'appelant).
@@ -49,6 +51,7 @@ export function nextOffRouteGate(
       sinceMs: ready ? null : sinceMs,
       previousAt: sample.at,
       lastAttemptAt: ready ? sample.at : gate.lastAttemptAt,
+      cooldownMs: gate.cooldownMs,
     },
     shouldReroute: ready,
   };
