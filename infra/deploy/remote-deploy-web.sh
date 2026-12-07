@@ -50,6 +50,15 @@ echo "== Installation"
 cp -a "$W/apps/." "$ROOT/apps/"
 chown -R viagoweb:viagoweb $(sed "s#^#$ROOT/#" "$BK/$TS/list.txt" | tr '\n' ' ') 2>/dev/null || true
 
+# Dependances : seulement si le package.json de l'application a change (deploiement complet).
+if [ -f "$W/apps/web/package.json" ] && ! cmp -s "$BK/$TS/files/apps/web/package.json" "$ROOT/apps/web/package.json"; then
+  echo "== Dependances (package.json modifie)"
+  if ! sudo -H -u viagoweb bash -c "cd $ROOT && npm install --no-audit --no-fund" > "/tmp/web-npm-$SHA.log" 2>&1; then
+    echo "Installation des dependances en echec, fin du journal :"; tail -15 "/tmp/web-npm-$SHA.log"
+    rollback
+  fi
+fi
+
 echo "== Construction de l'application (plusieurs minutes)"
 if ! sudo -H -u viagoweb env NEXT_TELEMETRY_DISABLED=1 NODE_OPTIONS=--max-old-space-size=4096 \
      bash -c "cd $ROOT && npm run build -w apps/web" > "$BUILD_LOG" 2>&1; then
