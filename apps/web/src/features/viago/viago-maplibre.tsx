@@ -157,12 +157,14 @@ function alongOnRoute(route: ViagoPoint[], cum: number[], p: ViagoPoint, fromM: 
 const SNAP_DISPLAY_M = 25;   // affichage seulement : colle le marqueur a la route s'il en est proche
 const CONNECTOR_MIN_M = 8;   // au-dela, un pointille relie le marqueur a la route
 
-function nearestPointOnRoute(route: ViagoPoint[], p: ViagoPoint): { point: ViagoPoint; distanceM: number } | null {
+function nearestPointOnRoute(route: ViagoPoint[], p: ViagoPoint, cum?: number[], fromM?: number, toM?: number): { point: ViagoPoint; distanceM: number } | null {
   if (route.length < 2) return null;
   const mx = 111320 * Math.cos((p.lat * Math.PI) / 180);
   const my = 110574;
   let best: { point: ViagoPoint; distanceM: number } | null = null;
   for (let i = 1; i < route.length; i++) {
+    // Fenetre le long du trace : evite de coller le marqueur sur un autre troncon proche (rues paralleles, virages).
+    if (cum && fromM !== undefined && toM !== undefined && (cum[i] < fromM || cum[i - 1] > toM)) continue;
     const a = route[i - 1], b = route[i];
     const ax = (a.lng - p.lng) * mx, ay = (a.lat - p.lat) * my;
     const bx = (b.lng - p.lng) * mx, by = (b.lat - p.lat) * my;
@@ -451,9 +453,9 @@ export default function ViagoMapLibre(props: Props) {
       // Tronçon déjà parcouru : gris, sous le bleu restant (viago-route ne contient que le reste).
       map.addSource("viago-route-done", { type: "geojson", data: lineFeature(null) });
       map.addLayer({ id: "viago-route-done-halo", type: "line", source: "viago-route-done", layout: routeLayout,
-        paint: { "line-color": "#ffffff", "line-width": routeWidth(6), "line-opacity": 0.9 } }, firstSymbolId);
+        paint: { "line-color": "#ffffff", "line-width": routeWidth(6), "line-opacity": 0.5 } }, firstSymbolId);
       map.addLayer({ id: "viago-route-done-line", type: "line", source: "viago-route-done", layout: routeLayout,
-        paint: { "line-color": "#a3adb8", "line-width": routeWidth(0), "line-opacity": 1 } }, firstSymbolId);
+        paint: { "line-color": "#a3adb8", "line-width": routeWidth(0), "line-opacity": 0.6 } }, firstSymbolId);
       // Tronçons non revetus / pistes : tireté brun clair par-dessus le bleu.
       map.addSource("viago-route-surface", { type: "geojson", data: lineFeature(null) });
       map.addLayer({ id: "viago-route-surface-dash", type: "line", source: "viago-route-surface",
@@ -622,7 +624,14 @@ export default function ViagoMapLibre(props: Props) {
     if (!props.navigationActive) everConfirmedRef.current = false;
     else if (props.gpsFixValid) everConfirmedRef.current = true;
     if (props.navigationActive && !props.pedestrianMode && props.route && held) {
-      const near = nearestPointOnRoute(props.route, held);
+      if (routeCumRef.current?.route !== props.route) {
+        routeCumRef.current = { route: props.route, cum: cumulativeMeters(props.route) };
+        doneAlongRef.current = 0;
+      }
+      const cumNow = routeCumRef.current!.cum;
+      const base = Math.max(doneAlongRef.current, typeof props.progressMeters === "number" ? props.progressMeters : 0);
+      const near = nearestPointOnRoute(props.route, held, cumNow, Math.max(0, base - 40), base + 150)
+        ?? nearestPointOnRoute(props.route, held);
       if (!everConfirmedRef.current) {
         // Pas encore de verrouillage route : le vehicule est au depart du trajet (GPS trop imprecis pour mieux).
         shown = props.route[0];
@@ -642,8 +651,10 @@ export default function ViagoMapLibre(props: Props) {
       }
       const { cum } = routeCumRef.current;
       const trackPoint = props.pedestrianMode ? (props.pedestrianPosition ?? null) : (everConfirmedRef.current ? shown : null);
-      if (trackPoint) {
-        const a = alongOnRoute(props.route, cum, trackPoint, Math.max(0, doneAlongRef.current - 25), doneAlongRef.current + 500);
+      // Progression confirmee disponible : elle seule decoupe le trace (jamais le point affiche, qui peut
+      // se coller a un troncon voisin et griser a tort la suite du trajet apres un virage).
+      if (trackPoint && typeof props.progressMeters !== "number") {
+        const a = alongOnRoute(props.route, cum, trackPoint, Math.max(0, doneAlongRef.current - 25), doneAlongRef.current + 60);
         if (a !== null && a > doneAlongRef.current) doneAlongRef.current = a;
       }
       if (typeof props.progressMeters === "number" && props.progressMeters > doneAlongRef.current) doneAlongRef.current = props.progressMeters;
