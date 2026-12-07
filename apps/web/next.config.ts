@@ -31,12 +31,15 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: [
     "127.0.0.1",
     "*.trycloudflare.com",
+    "pc-dieila.tail2e1adc.ts.net",
   ],
   async rewrites() {
     return [
       {
         source: "/api/:path*",
-        destination: "http://127.0.0.1:8000/api/:path*/",
+        // Cible de l'API Django : variable VIAGO_API_PROXY_TARGET (VPS : http://127.0.0.1:18770),
+        // lue au moment du build. Valeur par defaut : API locale de developpement.
+        destination: `${(process.env.VIAGO_API_PROXY_TARGET ?? "http://127.0.0.1:18000").replace(/\/+$/, "")}/api/:path*/`,
       },
     ];
   },
