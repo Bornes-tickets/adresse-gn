@@ -1190,7 +1190,7 @@ export default function ViagoPage() {
       // empecher les recalculs suivants (et on ne reste pas perdu de longues secondes).
       const body = JSON.stringify({
         profile, start_latitude: position.lat, start_longitude: position.lng,
-        end_latitude: end.lat, end_longitude: end.lng,
+        end_latitude: end.lat, end_longitude: end.lng, fast: true,
       });
       let response: Response | null = null;
       for (let attempt = 0; attempt < 2 && response === null; attempt += 1) {

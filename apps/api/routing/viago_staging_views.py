@@ -21,6 +21,10 @@ from .viago_geometry import ViagoGeometryUnavailable, make_viago_alternatives, m
 from .viago_views import ViagoRequestSerializer
 
 
+# Recalcul GPS : le point de depart est sur la route, 16 aretes candidates suffisent (64 par defaut).
+FAST_CANDIDATE_LIMIT = 16
+
+
 class ViagoStagingRouteView(APIView):
     """Dedicated staging route, not a public anonymous navigation API."""
 
@@ -44,6 +48,7 @@ class ViagoStagingRouteView(APIView):
         serializer = ViagoRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
+        fast = bool(serializer.validated_data.get("fast"))
         alias = "viago_routing"
         try:
             # Atomic on the dedicated alias ensures all nested routing cursors
@@ -54,10 +59,15 @@ class ViagoStagingRouteView(APIView):
                     cursor.execute(
                         "SET LOCAL search_path TO extensions, public, maps_routing_stage"
                     )
-                    cursor.execute("SET LOCAL statement_timeout TO 12000")
+                    # Recalcul GPS ("fast") : doit repondre avant le delai de 6 s du telephone.
+                    cursor.execute("SET LOCAL statement_timeout TO %d" % (5000 if fast else 12000))
                     cursor.execute("SET LOCAL lock_timeout TO 3000")
                 params = dict(serializer.validated_data)
                 alternatives = int(params.pop("alternatives", 0) or 0)
+                params.pop("fast", None)
+                if fast:
+                    alternatives = 0
+                    params.setdefault("candidate_limit", FAST_CANDIDATE_LIMIT)
                 if alternatives > 0:
                     with connections[alias].cursor() as cursor:
                         cursor.execute("SET LOCAL statement_timeout TO 40000")   # alternatives : demandees apres l'affichage du principal
@@ -77,7 +87,7 @@ class ViagoStagingRouteView(APIView):
             StateODContractError,
         ) as exc:
             # Cote serveur uniquement (console locale) : type et debut du message, jamais renvoyes au client.
-            print("VIAGO_ROUTE_503 =", type(exc).__name__, str(exc)[:300], flush=True)
+            print("VIAGO_ROUTE_503 =", "fast" if fast else "full", type(exc).__name__, str(exc)[:300], flush=True)
             # No internal errors, SQL, or credentials are exposed to callers.
             return Response({"detail": "Routing temporarily unavailable"}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
 

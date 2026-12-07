@@ -10,6 +10,8 @@ type RoutePayload = {
   end_latitude: number;
   end_longitude: number;
   alternatives?: number;
+  /** Recalcul depuis une position GPS : calcul allege et plus court cote serveur. */
+  fast?: boolean;
 };
 
 function validCoordinate(value: unknown, limit: number): value is number {
@@ -40,6 +42,7 @@ function parseRoutePayload(value: unknown): RoutePayload | null {
 
   return {
     ...(alternatives > 0 ? { alternatives } : {}),
+    ...(body.fast === true && alternatives === 0 ? { fast: true } : {}),
     profile: body.profile,
     start_latitude: body.start_latitude,
     start_longitude: body.start_longitude,

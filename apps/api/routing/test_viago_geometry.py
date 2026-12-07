@@ -161,3 +161,29 @@ class ViagoDurationEstimateTests(unittest.TestCase):
             vg._URBAN_TRIP.reset(token)
         self.assertGreater(vg._road_boost(50.0), 50.0)
         self.assertEqual(vg._road_boost(20.0), 20.0)
+
+
+from routing import viago_views as _vv
+import unittest as _ut
+
+
+class ViagoFastRerouteContractTests(_ut.TestCase):
+    def _payload(self, **extra):
+        return {"start_latitude": 9.6, "start_longitude": -13.6, "end_latitude": 9.5,
+                "end_longitude": -13.7, "profile": "car", **extra}
+
+    def test_fast_defaults_to_false_and_is_accepted(self):
+        off = _vv.ViagoRequestSerializer(data=self._payload())
+        self.assertTrue(off.is_valid(), off.errors)
+        self.assertFalse(off.validated_data["fast"])
+        on = _vv.ViagoRequestSerializer(data=self._payload(fast=True))
+        self.assertTrue(on.is_valid(), on.errors)
+        self.assertTrue(on.validated_data["fast"])
+
+    def test_fast_never_reaches_route_computation_and_uses_light_search(self):
+        from routing import viago_staging_views
+        import inspect
+        source = inspect.getsource(viago_staging_views)
+        self.assertIn('params.pop("fast", None)', source)
+        self.assertEqual(viago_staging_views.FAST_CANDIDATE_LIMIT, 16)
+        self.assertIn("5000 if fast else 12000", source)
