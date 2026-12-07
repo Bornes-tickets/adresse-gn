@@ -81,3 +81,6 @@ dist/
 *.dump
 *.dump.sha256
 *.sql.gz
+
+# Sortie de build Next.js
+.next/
