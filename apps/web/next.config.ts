@@ -34,16 +34,25 @@ const nextConfig: NextConfig = {
     "pc-dieila.tail2e1adc.ts.net",
   ],
   async rewrites() {
-    return [
-      {
-        source: "/api/:path*",
-        // Cible de l'API : VIAGO_API_PROXY_TARGET (VPS : http://127.0.0.1:18770), lue au build.
-        // Si la cible est un autre site Next.js (Netlify -> site du VPS), VIAGO_API_PROXY_NO_SLASH=1
-        // envoie l'adresse SANS "/" final : le site cible l'ajoute lui-meme avant l'API Django
-        // (sinon il redirige vers la version sans "/" et la requete boucle).
-        destination: `${(process.env.VIAGO_API_PROXY_TARGET ?? "http://127.0.0.1:18000").replace(/\/+$/, "")}/api/:path*${process.env.VIAGO_API_PROXY_NO_SLASH === "1" ? "" : "/"}`,
-      },
-    ];
+    const apiTarget = `${(process.env.VIAGO_API_PROXY_TARGET ?? "http://127.0.0.1:18000").replace(/\/+$/, "")}`;
+    // Cible de l'API : VIAGO_API_PROXY_TARGET (VPS : http://127.0.0.1:18770), lue au build.
+    // Si la cible est un autre site Next.js (Netlify -> site du VPS), VIAGO_API_PROXY_NO_SLASH=1
+    // envoie l'adresse SANS "/" final : le site cible l'ajoute lui-meme avant l'API Django
+    // (sinon il redirige vers la version sans "/" et la requete boucle).
+    const apiRewrite = {
+      source: "/api/:path*",
+      destination: `${apiTarget}/api/:path*${process.env.VIAGO_API_PROXY_NO_SLASH === "1" ? "" : "/"}`,
+    };
+    // Netlify : les routes Viago (itineraire, lieux, fiche) vivent sur le site du VPS (graphe, base locale).
+    // VIAGO_PROXY_VIAGO_API=1 les relaie vers VIAGO_API_PROXY_TARGET, avant les routes locales.
+    const viagoRewrites = process.env.VIAGO_PROXY_VIAGO_API === "1"
+      ? [{ source: "/viago-mobile/api/:path*", destination: `${apiTarget}/viago-mobile/api/:path*` }]
+      : [];
+    return {
+      beforeFiles: viagoRewrites,
+      afterFiles: [apiRewrite],
+      fallback: [],
+    };
   },
 
   async headers() {
