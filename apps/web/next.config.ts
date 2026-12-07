@@ -45,7 +45,11 @@ const nextConfig: NextConfig = {
     };
     // Netlify : les routes Viago (itineraire, lieux, fiche) vivent sur le site du VPS (graphe, base locale).
     // VIAGO_PROXY_VIAGO_API=1 les relaie vers VIAGO_API_PROXY_TARGET, avant les routes locales.
-    const viagoRewrites = process.env.VIAGO_PROXY_VIAGO_API === "1"
+    // Active si VIAGO_PROXY_VIAGO_API=1, ou automatiquement quand la cible est un site distant
+    // en HTTPS (Netlify -> VPS) : plus de reglage supplementaire a oublier. Sur le VPS la cible est
+    // http://127.0.0.1:... donc les routes Viago restent locales.
+    const remoteApiTarget = /^https:\/\//i.test(process.env.VIAGO_API_PROXY_TARGET ?? "");
+    const viagoRewrites = (process.env.VIAGO_PROXY_VIAGO_API === "1" || remoteApiTarget)
       ? [{ source: "/viago-mobile/api/:path*", destination: `${apiTarget}/viago-mobile/api/:path*` }]
       : [];
     return {
