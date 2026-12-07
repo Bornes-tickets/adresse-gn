@@ -427,6 +427,10 @@ export default function ViagoPage() {
     phase: "-", spd: null as number | null, acc: null as number | null,
     route: "-", cont: true, lock: "-", confirmed: 0, contFail: 0,
     routes: {} as Record<string, number>, locks: {} as Record<string, number>,
+    // Mesures de reponse : delai avant le 1er etat "en mouvement" et recalculs (secondes).
+    t0: Date.now(), firstMovingS: null as number | null,
+    rerouteAsked: 0, rerouteOk: 0, rerouteFail: 0,
+    rerouteLastS: null as number | null, rerouteMaxS: null as number | null,
   });
   const gpsDbg = useRef(newGpsDbg());
   const [dbgSnap, setDbgSnap] = useState(() => newGpsDbg());
@@ -1182,6 +1186,16 @@ export default function ViagoPage() {
         pointDistanceM(position, end) <= 60) return;
     const controller = new AbortController();
     rerouteRequest.current = controller;
+    const rerouteStartedAt = Date.now();
+    if (gpsTelemetry.current) gpsDbg.current.rerouteAsked++;
+    const noteReroute = (ok: boolean) => {
+      if (!gpsTelemetry.current) return;
+      const d = gpsDbg.current;
+      const sec = Math.round((Date.now() - rerouteStartedAt) / 100) / 10;
+      if (ok) d.rerouteOk++; else d.rerouteFail++;
+      d.rerouteLastS = sec;
+      d.rerouteMaxS = Math.max(d.rerouteMaxS ?? 0, sec);
+    };
     setMessage("Écart à l’itinéraire confirmé : recherche d’un nouveau trajet…");
     buzz([80, 60, 80]);
     if (voiceEnabled) void speakViagoFrench("Recalcul de l'itinéraire.").catch(() => {});
@@ -1244,11 +1258,13 @@ export default function ViagoPage() {
       setDistance(newDistance);
       setDuration(newDuration);
       setArrivalAt(newDuration !== null ? Date.now() + newDuration * 1000 : null);
+      noteReroute(true);
       setMessage("Itinéraire recalculé. Guidage GPS poursuivi.");
       // Apres l'effet [route] qui coupe la parole en cours.
       if (voiceEnabled) setTimeout(() => { void speakViagoFrench("Itinéraire recalculé.").catch(() => {}); }, 400);
     } catch {
       if (!controller.signal.aborted && watchGeneration.current === generation) {
+        noteReroute(false);
         setMessage("Recalcul indisponible : nouvel essai dans quelques secondes. Vérifiez la route devant vous.");
       }
     } finally {
@@ -1471,6 +1487,9 @@ export default function ViagoPage() {
           if (gpsTelemetry.current) {
             const d = gpsDbg.current;
             const st = result?.status ?? "none";
+            if (effectivePhase === "moving" && d.firstMovingS === null) {
+              d.firstMovingS = Math.round((Date.now() - d.t0) / 100) / 10;
+            }
             d.phase = effectivePhase; d.acc = Math.round(accuracy * 10) / 10;
             d.spd = speedMps === null ? null : Math.round(speedMps * 3.6);
             d.route = st; d.cont = continuityOk;
@@ -1981,6 +2000,7 @@ export default function ViagoPage() {
               <p>Mouvement : {dbgSnap.phase} · GPS {dbgSnap.spd ?? "--"} km/h</p>
               <p>Route : {Object.entries(dbgSnap.routes).map(([k, v]) => `${k} ${v}`).join(", ") || "--"}</p>
               <p>Continuité refusée : {dbgSnap.contFail} · Positions confirmées : {dbgSnap.confirmed}</p>
+              <p>Verrouillage : {dbgSnap.firstMovingS ?? "--"} s · Recalculs : {dbgSnap.rerouteOk}/{dbgSnap.rerouteAsked} (dernier {dbgSnap.rerouteLastS ?? "--"} s, max {dbgSnap.rerouteMaxS ?? "--"} s)</p>
               <p>Verrou route : {Object.entries(dbgSnap.locks).map(([k, v]) => `${k} ${v}`).join(", ") || "--"}</p>
               <p>Signal actuel : {telemetryReport.staleNow === null ? "En attente" : telemetryReport.staleNow ? "Ancien" : "Récent"}</p>
               <p className="mt-1 text-[10px] text-slate-500">Aucune coordonnée enregistrée. Statistiques en mémoire uniquement, effacées à la fermeture du diagnostic.</p>
