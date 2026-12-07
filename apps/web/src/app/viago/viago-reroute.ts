@@ -24,15 +24,15 @@ export function nextOffRouteGate(
   gate: OffRouteGate,
   sample: OffRouteSample,
 ): { state: OffRouteGate; shouldReroute: boolean } {
-  const cooldownMs = 90000;
+  const cooldownMs = 15000;
   const clear = (): OffRouteGate => ({ ...gate, consecutive: 0, sinceMs: null, previousAt: sample.at });
-  // Require at least 45m separation from the route, with <=20m accuracy,
-  // plus motion already corroborated by the existing native movement gate.
+  // Ecart >= max(25 m, 3 x precision) avec precision <= 25 m, en mouvement
+  // (verrou de mouvement OU vitesse Doppler >= 2 m/s, fournie par l'appelant).
   const reliable = sample.moving && sample.status === "off_route" &&
     Number.isFinite(sample.at) && sample.at >= 0 &&
-    Number.isFinite(sample.accuracyM) && sample.accuracyM >= 0 && sample.accuracyM <= 20 &&
+    Number.isFinite(sample.accuracyM) && sample.accuracyM >= 0 && sample.accuracyM <= 25 &&
     sample.lateralMeters !== null && Number.isFinite(sample.lateralMeters) &&
-    sample.lateralMeters >= Math.max(45, sample.accuracyM * 2.5);
+    sample.lateralMeters >= Math.max(25, sample.accuracyM * 3);
   if (gate.previousAt !== null && (!Number.isFinite(sample.at) || sample.at <= gate.previousAt)) {
     return { state: gate, shouldReroute: false };
   }

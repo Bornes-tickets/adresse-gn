@@ -24,7 +24,7 @@ function initial(sample: NativeMotionSample): MotionGateState {
  * velocity. Do not interpret null Android speed as a zero-velocity reading.
  * Data with >25 m horizontal uncertainty stays uncertain (visual hold).
  */
-export function updateNativeMotionGate(
+function baseNativeMotionGate(
   previous: MotionGateState | null,
   sample: NativeMotionSample,
 ): MotionGateState {
@@ -117,4 +117,41 @@ export function updateNativeMotionGate(
   };
   return { ...previous, lastAt: at, phase: "uncertain", evidence,
     candidateDisplacementM: drift, stableCount: 0, stableSince: at };
+}
+
+/** Voie rapide : une vitesse Doppler >= 3 m/s avec une precision <= 15 m, confirmee par
+ * 2 fixes consecutifs dont le deplacement est coherent avec la vitesse, vaut "en mouvement".
+ * Evite ~1 minute de marqueur fige au depart (mesure terrain : 43/43 fixes "incertain" a 35 km/h).
+ * Une vitesse isolee ou un point immobile ne suffisent jamais.
+ */
+export const FAST_MOVE_MIN_SPEED_MPS = 3;
+export const FAST_MOVE_MAX_ACCURACY_M = 15;
+export function updateNativeMotionGate(
+  previous: MotionGateState | null,
+  sample: NativeMotionSample,
+): MotionGateState {
+  const base = baseNativeMotionGate(previous, sample);
+  if (base === previous) return base;
+  const { point, at, accuracyM, speedMps } = sample;
+  const dt = previous ? (at - previous.lastAt) / 1000 : 0;
+  let fastCount = 0;
+  if (previous && previous.lastPoint && speedMps !== null &&
+      speedMps >= FAST_MOVE_MIN_SPEED_MPS && accuracyM <= FAST_MOVE_MAX_ACCURACY_M &&
+      (previous.lastSpeedMps ?? 0) >= FAST_MOVE_MIN_SPEED_MPS - 0.5 &&
+      dt >= 0.5 && dt <= 5) {
+    const moved = pointDistanceM(previous.lastPoint, point);
+    const expected = speedMps * dt;
+    if (moved >= 0.4 * expected && moved <= 2.5 * expected + accuracyM) {
+      fastCount = (previous.fastCount ?? 0) + 1;
+    }
+  }
+  const tail = { lastPoint: point, lastSpeedMps: speedMps, fastCount };
+  if (fastCount >= 2 && base.phase !== "moving") {
+    return {
+      ...base, anchor: point, anchorAt: at, anchorAccuracyM: accuracyM, lastAt: at,
+      phase: "moving", evidence: 0, stableCount: 0, stableSince: at,
+      candidateDisplacementM: undefined, candidateBearing: undefined, ...tail,
+    };
+  }
+  return { ...base, ...tail };
 }

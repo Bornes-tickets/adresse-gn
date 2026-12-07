@@ -151,6 +151,10 @@ export type MotionGateState = {
   stableCount: number;
   candidateDisplacementM?: number;
   candidateBearing?: number;
+  /** Voie rapide native : dernier point/vitesse et nombre de fixes consecutifs coherents. */
+  lastPoint?: NavigationPoint;
+  lastSpeedMps?: number | null;
+  fastCount?: number;
 };
 export function updateMotionGate(
   previous: MotionGateState | null,

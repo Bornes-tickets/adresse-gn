@@ -1186,16 +1186,35 @@ export default function ViagoPage() {
     buzz([80, 60, 80]);
     if (voiceEnabled) void speakViagoFrench("Recalcul de l'itinéraire.").catch(() => {});
     try {
-      const response = await fetch("/viago-mobile/api/route", {
-        method: "POST", cache: "no-store", signal: controller.signal,
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({
-          profile, start_latitude: position.lat, start_longitude: position.lng,
-          end_latitude: end.lat, end_longitude: end.lng,
-        }),
+      // Delai max 6 s par essai + 1 nouvel essai : une requete bloquee ne doit jamais
+      // empecher les recalculs suivants (et on ne reste pas perdu de longues secondes).
+      const body = JSON.stringify({
+        profile, start_latitude: position.lat, start_longitude: position.lng,
+        end_latitude: end.lat, end_longitude: end.lng,
       });
+      let response: Response | null = null;
+      for (let attempt = 0; attempt < 2 && response === null; attempt += 1) {
+        const attemptCtl = new AbortController();
+        const onAbort = () => attemptCtl.abort();
+        controller.signal.addEventListener("abort", onAbort);
+        const timer = setTimeout(() => attemptCtl.abort(), 6000);
+        try {
+          const r = await fetch("/viago-mobile/api/route", {
+            method: "POST", cache: "no-store", signal: attemptCtl.signal,
+            headers: { "Content-Type": "application/json", Accept: "application/json" },
+            body,
+          });
+          if (r.ok) response = r;
+          else if (attempt === 1 || r.status < 500) throw new Error(`HTTP ${r.status}`);
+        } catch (error) {
+          if (controller.signal.aborted || attempt === 1) throw error;
+        } finally {
+          clearTimeout(timer);
+          controller.signal.removeEventListener("abort", onAbort);
+        }
+      }
+      if (response === null) throw new Error("recalcul impossible");
       if (controller.signal.aborted || watchGeneration.current !== generation) return;
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = await response.json() as RouteResult;
       if (controller.signal.aborted || watchGeneration.current !== generation) return;
       const line = validLine(data, profile);
@@ -1226,10 +1245,11 @@ export default function ViagoPage() {
       setDuration(newDuration);
       setArrivalAt(newDuration !== null ? Date.now() + newDuration * 1000 : null);
       setMessage("Itinéraire recalculé. Guidage GPS poursuivi.");
-      if (voiceEnabled) void speakViagoFrench("Itinéraire recalculé.").catch(() => {});
+      // Apres l'effet [route] qui coupe la parole en cours.
+      if (voiceEnabled) setTimeout(() => { void speakViagoFrench("Itinéraire recalculé.").catch(() => {}); }, 400);
     } catch {
       if (!controller.signal.aborted && watchGeneration.current === generation) {
-        setMessage("Recalcul indisponible : ancien itinéraire conservé. Vérifiez la route devant vous.");
+        setMessage("Recalcul indisponible : nouvel essai dans quelques secondes. Vérifiez la route devant vous.");
       }
     } finally {
       if (rerouteRequest.current === controller) rerouteRequest.current = null;
@@ -1426,7 +1446,7 @@ export default function ViagoPage() {
             at: now, accuracyM: accuracy,
             status: result?.status ?? "none",
             lateralMeters: result?.status === "off_route" ? result.lateralMeters : null,
-            moving: androidNative && motion?.phase === "moving",
+            moving: androidNative && (motion?.phase === "moving" || (speedMps !== null && speedMps >= 2)),
           });
           rerouteGate.current = rerouteCheck.state;
           if (rerouteCheck.shouldReroute && rerouteRequest.current === null) {
