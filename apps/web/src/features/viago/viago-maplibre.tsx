@@ -813,7 +813,7 @@ export default function ViagoMapLibre(props: Props) {
       // Fenetre flottante : vue de dessus, plus large, pour que le trace devant soit visible.
       const pip = document.documentElement.classList.contains("viago-pip");
       map.easeTo({ center: [cameraPoint.lng, cameraPoint.lat],
-        offset: [0, pip ? Math.round(map.getContainer().clientHeight * 0.18) : walking ? 0 : Math.round(map.getContainer().clientHeight * 0.22)],
+        offset: [0, Math.round(map.getContainer().clientHeight * (pip ? 0.18 : walking ? 0.3 : 0.22))],
         zoom: pip ? 15.8 : walking ? 17.0 : (props.visualGpsUsable ? (props.gpsFixValid ? drivingZoom(props.speedKmh) : 16.8) : 16.5),
         bearing: walking ? (headingReady ? (props.vehicleHeading ?? 0) : (routeAhead ?? 0)) : steadyBearing,
         pitch: pip || walking ? 0 : 50,
