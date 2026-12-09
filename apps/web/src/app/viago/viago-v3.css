@@ -1725,11 +1725,9 @@ html.viago-pip [data-pip="hide"] {
   display: none !important;
 }
 html.viago-pip [data-pip="turn"] {
-  padding: 4px 6px !important; gap: 6px !important; min-height: 0 !important; border-radius: 12px !important;
+  padding: 3px 8px 3px 5px !important; gap: 4px !important; min-height: 0 !important; border-radius: 10px !important;
+  width: fit-content !important; max-width: 62% !important; align-items: center !important;
 }
-html.viago-pip [data-pip="arrow"] { transform: scale(0.6); transform-origin: left center; width: 28px !important; }
-html.viago-pip [data-pip="dist"] { font-size: 20px !important; line-height: 1.05 !important; }
-html.viago-pip [data-pip="street"] {
-  font-size: 11px !important; line-height: 1.1 !important;
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
-}
+html.viago-pip [data-pip="arrow"] { transform: scale(0.5); transform-origin: center; width: 20px !important; height: 20px !important; flex: 0 0 20px !important; }
+html.viago-pip [data-pip="dist"] { font-size: 15px !important; line-height: 1 !important; white-space: nowrap !important; }
+html.viago-pip [data-pip="street"] { display: none !important; }
