@@ -86,6 +86,43 @@ def qc_draw(actor: dict[str, Any], data: dict[str, Any]) -> dict[str, Any]:
     return {"ok": True, "status": "created", "eligible": total, "created": len(beacon_ids)}
 
 
+def _publish_if_admin_grant(
+    result: dict[str, Any],
+    *,
+    pending_id: str,
+    actor_id: str,
+) -> dict[str, Any]:
+    """Pose sans commande client (attribution admin/superviseur) : l'adresse est
+    publiee des la validation, pour pouvoir etre cherchee et rejointe tout de suite.
+    Les commandes clients gardent leur visibilite privee (publication manuelle)."""
+    from .physical_installation_workflow import publish_physical_address
+
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT o.submission_channel
+            FROM public.pending_installations pi
+            JOIN public.orders o ON o.id = pi.order_id
+            WHERE pi.id = %s
+            """,
+            [pending_id],
+        )
+        row = cursor.fetchone()
+
+    if not row or row[0] != "admin":
+        return result
+
+    try:
+        published = publish_physical_address(
+            pending_installation_id=pending_id,
+            actor_id=actor_id,
+        )
+    except PhysicalWorkflowStateError:
+        return result
+
+    return {**result, "published": True, "visibility": published.get("visibility")}
+
+
 def installation_validate(actor: dict[str, Any], row_id: str) -> dict[str, Any]:
     with connection.cursor() as cursor:
         cursor.execute(
@@ -109,8 +146,13 @@ def installation_validate(actor: dict[str, Any], row_id: str) -> dict[str, Any]:
         if not pending_id:
             raise ActionError("Workflow V1 installé introuvable.")
         try:
-            return validate_physical_installation(
+            result = validate_physical_installation(
                 pending_installation_id=str(pending_id),
+                actor_id=actor["user_id"],
+            )
+            return _publish_if_admin_grant(
+                result,
+                pending_id=str(pending_id),
                 actor_id=actor["user_id"],
             )
         except PhysicalWorkflowNotFoundError as exc:
