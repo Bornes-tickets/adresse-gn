@@ -33,6 +33,7 @@ import {
 
 import {
   type BackofficeActionDefinition,
+  executeBackofficeAction,
   getBackofficeActionCatalog,
   listBackofficeResource,
   publishPhysicalAddress,
@@ -1421,6 +1422,15 @@ export function SupervisorAssignmentsPage() {
     "all",
   );
 
+  const [selected, setSelected] =
+    useState<string[]>([]);
+  const [bulkAgent, setBulkAgent] =
+    useState("");
+  const [bulkBusy, setBulkBusy] =
+    useState(false);
+  const [bulkReport, setBulkReport] =
+    useState<string | null>(null);
+
 
   const dispatchRows =
     useMemo(
@@ -1519,20 +1529,158 @@ export function SupervisorAssignmentsPage() {
     actionCatalog.refresh();
   }
 
+  const agentOptions =
+    actionsByKeys(
+      actionCatalog.actions,
+      ["assign"],
+    )[0]?.fields
+      ?.find(
+        (field) =>
+          field.name === "agent_id",
+      )?.options ?? [];
+
+  const pendingIds =
+    rows
+      .filter(
+        (row) =>
+          asString(row.status)
+          === "pending",
+      )
+      .map(
+        (row) => asString(row.id),
+      );
+
+  const selectedIds =
+    selected.filter(
+      (id) =>
+        pendingIds.includes(id),
+    );
+
+  function toggleSelected(
+    id: string,
+  ) {
+    setSelected(
+      (current) =>
+        current.includes(id)
+          ? current.filter(
+              (item) => item !== id,
+            )
+          : [...current, id],
+    );
+  }
+
+  async function assignSelected() {
+    if (
+      !bulkAgent
+      || !selectedIds.length
+      || bulkBusy
+    ) {
+      return;
+    }
+
+    setBulkBusy(true);
+    setBulkReport(null);
+
+    const failures: string[] = [];
+    let done = 0;
+
+    try {
+      const token =
+        await getAccessToken();
+
+      if (!token) {
+        throw new Error(
+          "Session expirée.",
+        );
+      }
+
+      for (const id of selectedIds) {
+        try {
+          await executeBackofficeAction(
+            token,
+            "supervisor_installations",
+            "assign",
+            {
+              rowId: id,
+              data: {
+                agent_id: bulkAgent,
+                _origin:
+                  window.location.origin,
+              },
+            },
+          );
+          done += 1;
+        } catch (error) {
+          const row =
+            rows.find(
+              (item) =>
+                asString(item.id) === id,
+            );
+          failures.push(
+            `${
+              asString(row?.order_ref)
+              || asString(row?.public_number)
+              || id.slice(0, 8)
+            } : ${
+              error instanceof Error
+                ? error.message
+                : "échec"
+            }`,
+          );
+        }
+      }
+    } catch (error) {
+      failures.push(
+        error instanceof Error
+          ? error.message
+          : "Erreur inattendue.",
+      );
+    } finally {
+      setBulkBusy(false);
+      setSelected([]);
+      setBulkReport(
+        `${done} affectation(s) réussie(s)`
+        + (failures.length
+          ? ` · ${failures.length} échec(s) — ${failures.join(" | ")}`
+          : "."),
+      );
+      refreshAll();
+    }
+  }
+
 
   return (
     <div className="space-y-5">
       <PageHeader
         eyebrow="Supervision · Affectation"
         title="Affectations terrain"
-        description="Traitez les demandes d’installation : choisissez la balise reçue, l’agent, puis planifiez l’intervention."
+        description="Sélectionnez une ou plusieurs demandes, choisissez l’agent : la balise compatible est attribuée automatiquement. Vous pouvez aussi attribuer sans commande client."
         icon={UserRoundCheck}
         actions={
-          <RefreshButton
-            onClick={
-              refreshAll
-            }
-          />
+          <div className="flex flex-wrap items-center gap-2">
+            <ResourceActionButtons
+              resource="supervisor_installations"
+              actions={
+                actionsByKeys(
+                  actionCatalog.actions,
+                  [
+                    "grant_installation",
+                    "grant_batch",
+                  ],
+                )
+              }
+              row={null}
+              scope="global"
+              onComplete={
+                refreshAll
+              }
+            />
+            <RefreshButton
+              onClick={
+                refreshAll
+              }
+            />
+          </div>
         }
       />
 
@@ -1651,6 +1799,75 @@ export function SupervisorAssignmentsPage() {
           />
         ) : rows.length ? (
           <div className="grid gap-3">
+            {pendingIds.length ? (
+              <div className="sticky top-2 z-10 flex flex-col gap-2 rounded-2xl border border-violet-200 bg-violet-50/95 p-3 shadow-sm backdrop-blur sm:flex-row sm:items-center">
+                <label className="flex items-center gap-2 text-xs font-semibold text-violet-900">
+                  <input
+                    type="checkbox"
+                    checked={
+                      selectedIds.length
+                      === pendingIds.length
+                    }
+                    onChange={(event) =>
+                      setSelected(
+                        event.target.checked
+                          ? pendingIds
+                          : [],
+                      )
+                    }
+                  />
+                  Tout sélectionner ({pendingIds.length})
+                </label>
+
+                <select
+                  value={bulkAgent}
+                  onChange={(event) =>
+                    setBulkAgent(
+                      event.target.value,
+                    )
+                  }
+                  className="h-10 min-w-0 flex-1 rounded-xl border border-violet-200 bg-white px-3 text-sm"
+                >
+                  <option value="">
+                    Choisir l’agent…
+                  </option>
+                  {agentOptions.map(
+                    (option) => (
+                      <option
+                        key={option.value}
+                        value={option.value}
+                      >
+                        {option.label}
+                      </option>
+                    ),
+                  )}
+                </select>
+
+                <button
+                  type="button"
+                  disabled={
+                    !bulkAgent
+                    || !selectedIds.length
+                    || bulkBusy
+                  }
+                  onClick={() =>
+                    void assignSelected()
+                  }
+                  className="h-10 rounded-xl bg-violet-700 px-4 text-sm font-semibold text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {bulkBusy
+                    ? "Affectation…"
+                    : `Affecter ${selectedIds.length || ""} à l’agent`}
+                </button>
+              </div>
+            ) : null}
+
+            {bulkReport ? (
+              <p className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700">
+                {bulkReport}
+              </p>
+            ) : null}
+
             {rows.map(
               (row) => {
                 const status =
@@ -1689,6 +1906,20 @@ export function SupervisorAssignmentsPage() {
                     <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_240px] xl:items-center">
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
+                          {status === "pending" ? (
+                            <input
+                              type="checkbox"
+                              aria-label="Sélectionner cette demande"
+                              checked={selectedIds.includes(
+                                asString(row.id),
+                              )}
+                              onChange={() =>
+                                toggleSelected(
+                                  asString(row.id),
+                                )
+                              }
+                            />
+                          ) : null}
                           <p className="text-base font-semibold text-slate-950">
                             {asString(
                               row.order_ref,

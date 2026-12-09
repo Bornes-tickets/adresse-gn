@@ -267,11 +267,7 @@ def _supervisor_dispatch_action(
                     "agent_id",
                     "L agent",
                 ),
-                stock_beacon_id=required_text(
-                    data,
-                    "beacon_id",
-                    "La balise",
-                ),
+                stock_beacon_id=optional_text(data, "beacon_id"),
             )
 
         if action == "reassign":

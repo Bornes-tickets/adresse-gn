@@ -401,7 +401,7 @@ ACTION_DEFINITIONS: dict[str, list[dict[str, Any]]] = {
     ],
     "supervisor_installations": [
         action(
-            "grant_installation", "Attribuer sans commande client", "global", ADMIN,
+            "grant_installation", "Attribuer sans commande client", "global", SUPERVISOR,
             [
                 field("owner_id", "Propriétaire (compte existant)", "select", source="owner_accounts",
                       help_text="Laissez vide pour créer un nouveau compte propriétaire ci-dessous."),
@@ -432,7 +432,7 @@ ACTION_DEFINITIONS: dict[str, list[dict[str, Any]]] = {
             confirm="Créer cette adresse et cette installation sans commande client ?",
         ),
         action(
-            "grant_batch", "Importer en lot (CSV)", "global", ADMIN,
+            "grant_batch", "Importer en lot (CSV)", "global", SUPERVISOR,
             [
                 field("owner_id", "Propriétaire (compte existant)", "select", source="owner_accounts",
                       help_text="Le compte de l'organisation. Laissez vide pour en créer un ci-dessous."),
@@ -459,13 +459,12 @@ ACTION_DEFINITIONS: dict[str, list[dict[str, Any]]] = {
             [
                 field(
                     "beacon_id",
-                    "Balise reçue disponible",
+                    "Balise reçue disponible (facultatif)",
                     "select",
                     source="available_physical_beacons",
-                    required=True,
                     help_text=(
-                        "Stock physique V1 libéré par OPS après "
-                        "réception et QC conforme."
+                        "Laissez vide : une balise compatible "
+                        "(catégorie + commune) est choisie automatiquement."
                     ),
                 ),
                 field(

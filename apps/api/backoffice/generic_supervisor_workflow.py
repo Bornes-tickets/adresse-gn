@@ -170,6 +170,37 @@ def _load_stock_beacon_for_update(
     return dict(zip(keys, row))
 
 
+def _auto_pick_stock_beacon(
+    *,
+    task: dict[str, Any],
+) -> str:
+    """Choisit une balise V1 reçue, libre, de même catégorie et commune."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT b.id::text
+            FROM public.beacons b
+            WHERE b.numbering_version = 'v1'
+              AND b.status = 'available'
+              AND b.assigned_agent_id IS NULL
+              AND b.lot_id IS NOT NULL
+              AND b.category = %s
+              AND b.commune_code_at_issue = %s
+            ORDER BY b.public_number
+            LIMIT 1
+            FOR UPDATE SKIP LOCKED
+            """,
+            [task["category"], task["commune_code"]],
+        )
+        row = cursor.fetchone()
+
+    if row is None:
+        raise PhysicalWorkflowStateError(
+            "Aucune balise reçue disponible pour cette catégorie et cette commune."
+        )
+    return str(row[0])
+
+
 def _require_compatible_available_stock(
     *,
     task: dict[str, Any],
@@ -472,7 +503,7 @@ def assign_generic_installation_task(
     installation_task_id: str,
     actor_id: str,
     agent_id: str,
-    stock_beacon_id: str,
+    stock_beacon_id: str | None = None,
 ) -> dict[str, Any]:
     task = _load_task_for_update(
         installation_task_id=installation_task_id
@@ -526,6 +557,9 @@ def assign_generic_installation_task(
                 actor_id=actor_id,
                 agent_id=agent_id,
             )
+
+    if not stock_beacon_id:
+        stock_beacon_id = _auto_pick_stock_beacon(task=task)
 
     beacon = _load_stock_beacon_for_update(
         beacon_id=stock_beacon_id
