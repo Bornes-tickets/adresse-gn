@@ -1731,3 +1731,8 @@ html.viago-pip [data-pip="turn"] {
 html.viago-pip [data-pip="arrow"] { transform: scale(0.5); transform-origin: center; width: 20px !important; height: 20px !important; flex: 0 0 20px !important; }
 html.viago-pip [data-pip="dist"] { font-size: 15px !important; line-height: 1 !important; white-space: nowrap !important; }
 html.viago-pip [data-pip="street"] { display: none !important; }
+html.viago-pip [data-pip="pill"] {
+  width: fit-content !important; max-width: 80% !important; padding: 4px 8px !important; min-height: 0 !important; gap: 6px !important; border-radius: 10px !important;
+}
+html.viago-pip [data-pip="pilltext"] span { display: none !important; }
+html.viago-pip [data-pip="pilltext"] strong { font-size: 11px !important; line-height: 1.1 !important; white-space: nowrap !important; }

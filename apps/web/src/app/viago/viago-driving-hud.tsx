@@ -60,10 +60,10 @@ export default function ViagoDrivingHud(props: Props) {
     <section className={driving.shell} style={{ colorScheme: "only light" }} aria-label="Guidage routier Viago">
       <div className={driving.top}>
       {searching ? (
-        <header className={driving.searchPill} role="status" aria-live="polite">
+        <header data-pip="pill" className={driving.searchPill} role="status" aria-live="polite">
           <span className={driving.searchDot} aria-hidden="true" />
-          <div className={driving.searchText}>
-            <strong>{offRoute ? "Hors itinéraire · recalcul…" : "Recherche du signal GPS…"}</strong>
+          <div data-pip="pilltext" className={driving.searchText}>
+            <strong>{offRoute ? "Hors itinéraire · recalcul…" : gpsSignal === "valid" && gpsAccuracy !== null && gpsAccuracy <= 25 ? "Position à confirmer…" : "Recherche du signal GPS…"}</strong>
             <span>{destination}{accuracy}</span>
           </div>
         </header>

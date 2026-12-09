@@ -316,6 +316,7 @@ export default function ViagoMapLibre(props: Props) {
   const heldVehicleRef = useRef<ViagoPoint | null>(null);
   const lastFootCamera = useRef<{ point: ViagoPoint; at: number } | null>(null);
   const lastApproxCamera = useRef<{ point: ViagoPoint; at: number } | null>(null);
+  const lastCarCamera = useRef<{ point: ViagoPoint; bearing: number } | null>(null);
   const [loaded, setLoaded] = useState(false);
   // Telechargement hors ligne de la zone visible : les tuiles passent par le service worker qui les garde.
   useEffect(() => {
@@ -785,16 +786,25 @@ export default function ViagoMapLibre(props: Props) {
       else lastFootCamera.current = null;
       const headingReady = !walking && props.gpsFixValid && props.motionPhase === "moving" && bearingValid(props.vehicleHeading);
       const routeAhead = routeLookAheadBearing(props.route, cameraPoint);
+      // Arret / tres faible vitesse : la camera ne bouge pas (derive GPS, cap Doppler instable a l'arret).
+      const crawling = !walking && (props.speedKmh ?? 0) < 4;
+      const lastCam = lastCarCamera.current;
+      if (!recenterRequested && followedRef.current && crawling && lastCam &&
+          visualDistanceM(lastCam.point, cameraPoint) < 15) return;
+      const steadyBearing = headingReady && (props.speedKmh ?? 0) >= 7
+        ? (props.vehicleHeading ?? 0)
+        : (lastCam?.bearing ?? routeAhead ?? 0);
       // Fenetre flottante : vue de dessus, plus large, pour que le trace devant soit visible.
       const pip = document.documentElement.classList.contains("viago-pip");
       map.easeTo({ center: [cameraPoint.lng, cameraPoint.lat],
         offset: [0, pip ? Math.round(map.getContainer().clientHeight * 0.18) : walking ? 0 : Math.round(map.getContainer().clientHeight * 0.22)],
         zoom: pip ? 15.8 : walking ? 17.0 : (props.visualGpsUsable ? (props.gpsFixValid ? drivingZoom(props.speedKmh) : 16.8) : 16.5),
-        bearing: headingReady ? (props.vehicleHeading ?? 0) : (routeAhead ?? 0),
+        bearing: walking ? (headingReady ? (props.vehicleHeading ?? 0) : (routeAhead ?? 0)) : steadyBearing,
         pitch: pip || walking ? 0 : 50,
         padding: { top: 0, right: 0, bottom: 0, left: 0 },
         duration: recenterRequested ? 450 : (followedRef.current ? 900 : 0), essential: true, easing: (t: number) => t,
       });
+      if (!walking) lastCarCamera.current = { point: cameraPoint, bearing: steadyBearing };
       followedRef.current = true;
       return;
     }
