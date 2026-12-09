@@ -6,6 +6,8 @@ import driving from "./viago-driving-c11.module.css";
 type GpsSignal = "idle" | "waiting" | "valid" | "imprecise" | "stale" | "invalid";
 
 type Props = {
+  /** Distance (m) a parcourir pour rejoindre le debut du trace (depart eloigne). */
+  joinGapM?: number | null;
   /** Position GPS precise mais hors du trace : on ne dit pas « recherche du signal ». */
   offRoute?: boolean;
   instruction: string;
@@ -51,7 +53,7 @@ type Props = {
 export default function ViagoDrivingHud(props: Props) {
   const { instruction, arrow, turnDistance, distanceQualifier, destination, following, speed, speedLimit = null, speedLimitEstimated = false, roundaboutExit = null, gpsSignal,
     gpsAccuracy, remaining, duration, durationLabel, arrival,
-    confirmed = true, offRoute = false, roadNotice = null, showRecenter = false, voiceEnabled, canReplayVoice, voiceReplayBusy, onReplayVoice,
+    confirmed = true, offRoute = false, joinGapM = null, roadNotice = null, showRecenter = false, voiceEnabled, canReplayVoice, voiceReplayBusy, onReplayVoice,
     voiceError, onToggleVoice, onFollow, onOverview, onStop, onReport } = props;
   const accuracy = gpsAccuracy === null ? "" : ` · ±${Math.round(gpsAccuracy)} m`;
   const searching = !confirmed;
@@ -63,7 +65,7 @@ export default function ViagoDrivingHud(props: Props) {
         <header data-pip="pill" className={driving.searchPill} role="status" aria-live="polite">
           <span className={driving.searchDot} aria-hidden="true" />
           <div data-pip="pilltext" className={driving.searchText}>
-            <strong>{offRoute ? "Hors itinéraire · recalcul…" : gpsSignal === "valid" && gpsAccuracy !== null && gpsAccuracy <= 25 ? "Position à confirmer…" : "Recherche du signal GPS…"}</strong>
+            <strong>{joinGapM !== null ? `Rejoignez le tracé · ${joinGapM} m` : offRoute ? "Hors itinéraire · recalcul…" : gpsSignal === "valid" && gpsAccuracy !== null && gpsAccuracy <= 25 ? "Position à confirmer…" : "Recherche du signal GPS…"}</strong>
             <span>{destination}{accuracy}</span>
           </div>
         </header>

@@ -258,6 +258,9 @@ export default function ViagoPage() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [offRouteUi, setOffRouteUi] = useState(false);
+  // Depart eloigne du trace : distance (m) a parcourir pour le rejoindre (null = non concerne).
+  const [joinGapM, setJoinGapM] = useState<number | null>(null);
+  const joinSince = useRef<number | null>(null);
   // Messages d'information : disparaissent seuls (les erreurs restent jusqu'a fermeture).
   useEffect(() => {
     if (!message || !/^(Itinéraire recalculé|Écart à l’itinéraire confirmé|Recalcul indisponible)/.test(message)) return;
@@ -1255,6 +1258,7 @@ export default function ViagoPage() {
       // Change geometry without changing planner start/end: the existing start/end
       // effect would otherwise stop the native GPS watcher.
       routeForGps.current = line;
+      joinSince.current = null;
       previousRouteMatch.current = null;
       recentRouteObservations.current = [];
       roadLock.current = initialRoadLock();
@@ -1482,9 +1486,18 @@ export default function ViagoPage() {
           }
           // Only sustained, fresh, high-quality off-route motion initiates a retry.
           // Stationary drift, ambiguous matching and inaccurate GPS NEVER do.
+          // Depart eloigne du trace (rue absente du graphe, derive GPS) : on invite a rejoindre le trace,
+          // sans recalculs en boucle (limite a 90 s, puis le recalcul normal reprend).
+          let joining = false;
+          if (androidNative && profile !== "foot" && result?.status === "off_route" &&
+              previousRouteMatch.current === null && accuracy <= 25 && result.lateralMeters <= 250) {
+            if (joinSince.current === null) joinSince.current = now;
+            joining = now - joinSince.current <= 90000;
+          } else if (result?.status !== "off_route") joinSince.current = null;
+          setJoinGapM(joining && result?.status === "off_route" ? Math.round(result.lateralMeters) : null);
           const rerouteCheck = nextOffRouteGate(rerouteGate.current, {
             at: now, accuracyM: accuracy,
-            status: result?.status ?? "none",
+            status: joining ? "none" : (result?.status ?? "none"),
             lateralMeters: result?.status === "off_route" ? result.lateralMeters : null,
             moving: androidNative && (motion?.phase === "moving" || (speedMps !== null && speedMps >= 2)),
           });
@@ -1941,7 +1954,7 @@ export default function ViagoPage() {
             userPosition={livePosition} pedestrianMode={profile === "foot"} profile={profile}
             pedestrianPosition={profile === "foot" ? pedestrianGpsPosition : null}
             pedestrianAccuracyM={profile === "foot" ? gpsAccuracy : null}
-            vehicleHeading={vehicleHeading} speedKmh={gpsSpeedKmh} motionPhase={motionPhase} followUser={tracking && follow} recenterRequest={recenterRequest} offlineRequest={offlineRequest} onOfflineStatus={(m) => setMessage(m)} progressMeters={tracking && lastConfirmedGuidance ? Math.floor(lastConfirmedGuidance.travelledMeters / 10) * 10 : null} onUserPan={() => { autoFollowMs.current = 8000; setFollow(false); }} gpsFixValid={gpsSignal === "valid" && routeProgress?.status === "on_route"} visualGpsUsable={(gpsSignal === "valid" || gpsSignal === "imprecise") && livePosition !== null && typeof gpsAccuracy === "number" && gpsAccuracy <= MAX_GPS_VISUAL_ACCURACY_M} navigationActive={tracking} sheetOpen={false} fitRequest={fitRequest} viewMode={mapView} detailRequest={detailRequest} />
+            vehicleHeading={vehicleHeading} speedKmh={gpsSpeedKmh} motionPhase={motionPhase} followUser={tracking && follow} recenterRequest={recenterRequest} offlineRequest={offlineRequest} onOfflineStatus={(m) => setMessage(m)} progressMeters={tracking && lastConfirmedGuidance ? Math.floor(lastConfirmedGuidance.travelledMeters / 10) * 10 : null} joinGapM={joinGapM} onUserPan={() => { autoFollowMs.current = 8000; setFollow(false); }} gpsFixValid={gpsSignal === "valid" && routeProgress?.status === "on_route"} visualGpsUsable={(gpsSignal === "valid" || gpsSignal === "imprecise") && livePosition !== null && typeof gpsAccuracy === "number" && gpsAccuracy <= MAX_GPS_VISUAL_ACCURACY_M} navigationActive={tracking} sheetOpen={false} fitRequest={fitRequest} viewMode={mapView} detailRequest={detailRequest} />
         ) : (
           <ViagoLeafletMap start={start} end={end} route={route} onSelect={choosePoint}
             userPosition={livePosition} vehicleHeading={vehicleHeading} followUser={tracking && follow} gpsFixValid={gpsSignal === "valid" && routeProgress?.status === "on_route"} navigationActive={tracking} sheetOpen={false} fitRequest={fitRequest} viewMode={mapView} detailRequest={detailRequest} />
@@ -1972,6 +1985,7 @@ export default function ViagoPage() {
           gpsAccuracy={gpsAccuracy}
           confirmed={guidance.mode !== "unconfirmed"}
           offRoute={offRouteUi}
+          joinGapM={joinGapM}
           showRecenter={!follow}
           roadNotice={alertNotice ?? (trafficDelayS >= 120 ? `🚦 +${Math.round(trafficDelayS / 60)} min : ralentissements signalés sur le trajet` : null) ?? roadNotice}
           onReport={() => setReporting(true)}

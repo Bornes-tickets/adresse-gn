@@ -35,6 +35,8 @@ type Props = {
   onOfflineStatus?: (message: string) => void;
   /** Distance déjà parcourue sur l'itinéraire (m, arrondie) : le tronçon parcouru est grisé. */
   progressMeters?: number | null;
+  /** Depart eloigne du trace : le vehicule est affiche a la position reelle, relie au trace par un pointille. */
+  joinGapM?: number | null;
   onUserPan?: () => void;
   gpsFixValid?: boolean;
   visualGpsUsable?: boolean;
@@ -644,6 +646,10 @@ export default function ViagoMapLibre(props: Props) {
     } else if (props.navigationActive && !props.pedestrianMode && props.route && !everConfirmedRef.current) {
       shown = props.route[0];
     }
+    if (props.joinGapM !== null && props.joinGapM !== undefined && props.navigationActive && props.route && props.route.length >= 2 && held) {
+      const nearJoin = nearestPointOnRoute(props.route, held);
+      if (nearJoin) { connector = [held, nearJoin.point]; shown = held; }
+    }
     shownVehicleRef.current = shown;
     // Trajet parcouru : coupé exactement à la position affichée du véhicule (ou du piéton),
     // jamais en arrière (monotone), borné pour ne pas sauter vers un autre tronçon.
@@ -706,7 +712,7 @@ export default function ViagoMapLibre(props: Props) {
       map.setLayoutProperty("viago-vehicle-arrow", "icon-rotate", displayBearing ?? 0);
     }
   }, [loaded, props.route, props.start, props.end, props.userPosition, props.progressMeters,
-    props.pedestrianMode, props.pedestrianPosition, props.pedestrianAccuracyM, props.profile,
+    props.pedestrianMode, props.pedestrianPosition, props.pedestrianAccuracyM, props.profile, props.joinGapM,
     props.vehicleHeading, props.navigationActive, props.followUser, props.motionPhase, props.gpsFixValid, props.visualGpsUsable]);
 
   // Entree / sortie de la fenetre flottante : redimensionne la carte et recadre tout de suite sur le vehicule.
