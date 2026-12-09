@@ -69,8 +69,8 @@ export default function ViagoDrivingHud(props: Props) {
         </header>
       ) : (
         <>
-          <header className={driving.turnCard}>
-            <div className={driving.turnArrow} aria-hidden="true">
+          <header data-pip="turn" className={driving.turnCard}>
+            <div data-pip="arrow" className={driving.turnArrow} aria-hidden="true">
               {roundaboutExit !== null ? (
                 <svg viewBox="0 0 48 48" width="46" height="46" role="img" aria-label={`Rond-point, sortie ${roundaboutExit}`}>
                   <circle cx="24" cy="24" r="15" fill="none" stroke="currentColor" strokeWidth="5" opacity="0.45" />
@@ -80,28 +80,28 @@ export default function ViagoDrivingHud(props: Props) {
               ) : arrow}
             </div>
             <div className={driving.turnBody} aria-live="polite" aria-atomic="true">
-              {turnDistance !== null && <span className={driving.turnDistance}>{turnDistance}</span>}
-              <strong className={driving.turnStreet}>{instruction}</strong>
-              <span className={driving.turnHint}>{distanceQualifier ? `${distanceQualifier} · ` : ""}{destination}</span>
+              {turnDistance !== null && <span data-pip="dist" className={driving.turnDistance}>{turnDistance}</span>}
+              <strong data-pip="street" className={driving.turnStreet}>{instruction}</strong>
+              <span data-pip="hide" className={driving.turnHint}>{distanceQualifier ? `${distanceQualifier} · ` : ""}{destination}</span>
               {voiceError && <span role="alert" className={driving.voiceAlert}>{voiceError}</span>}
             </div>
           </header>
           {following && (
-            <div className={driving.thenChip} aria-label="Instruction suivante">
+            <div data-pip="hide" className={driving.thenChip} aria-label="Instruction suivante">
               <span>Puis</span><b aria-hidden="true">{following.arrow}</b><span>{following.title}</span>
             </div>
           )}
           {roadNotice && (
-            <div className={driving.roadChip} role="status"><i aria-hidden="true" />{roadNotice}</div>
+            <div data-pip="hide" className={driving.roadChip} role="status"><i aria-hidden="true" />{roadNotice}</div>
           )}
           {gpsSignal !== "valid" && (
-            <div className={driving.signalChip} role="status"><i aria-hidden="true" />{signalLabel}</div>
+            <div data-pip="hide" className={driving.signalChip} role="status"><i aria-hidden="true" />{signalLabel}</div>
           )}
         </>
       )}
       </div>
 
-      <div className={driving.controls} aria-label="Contrôles de la carte">
+      <div data-pip="hide" className={driving.controls} aria-label="Contrôles de la carte">
         {onReport && (
           <button type="button" onClick={onReport} className={driving.roundButton} style={{ width: "auto", gap: 6, padding: "0 14px 0 12px", borderRadius: 21 }} aria-label="Signaler un événement sur la route" title="Signaler">
             <span aria-hidden="true" style={{ fontSize: 22, fontWeight: 900, color: "#ffd27a", lineHeight: 1 }}>!</span>
@@ -126,7 +126,7 @@ export default function ViagoDrivingHud(props: Props) {
       </div>
 
       {speed !== null && (
-        <div className={driving.speed} aria-label={`Vitesse GPS ${speed} kilomètres par heure`}>
+        <div data-pip="hide" className={driving.speed} aria-label={`Vitesse GPS ${speed} kilomètres par heure`}>
           <span className={driving.speedNumber} style={speedLimit !== null && !speedLimitEstimated && speed > speedLimit + 5 ? { color: "#dc2626" } : undefined}>{speed}</span><span className={driving.speedUnit}>km/h</span>
           {speedLimit !== null && (
             <span aria-label={`${speedLimitEstimated ? "Limite estimée" : "Limite"} ${speedLimit} kilomètres par heure`} title={speedLimitEstimated ? "Limite estimée selon le type de route" : "Limite de vitesse"}
@@ -138,12 +138,12 @@ export default function ViagoDrivingHud(props: Props) {
       )}
 
       {showRecenter && (
-        <button type="button" onClick={onFollow} className={driving.recenterPill} aria-label="Recentrer sur ma position">
+        <button type="button" onClick={onFollow} data-pip="hide" className={driving.recenterPill} aria-label="Recentrer sur ma position">
           <Crosshair size={18} aria-hidden="true" /><span>Recentrer</span>
         </button>
       )}
 
-      <footer className={driving.dock} aria-label="Informations du trajet">
+      <footer data-pip="hide" className={driving.dock} aria-label="Informations du trajet">
         <div className={driving.eta}>
           <div className={driving.etaMain}>
             <span className={driving.etaTime}>{duration}</span>

@@ -1717,26 +1717,19 @@ main.viago-c3-driving .maplibregl-ctrl-bottom-right {
 }
 
 /* Mini-fenetre flottante (image dans l'image, Android) : consigne compacte + carte visible.
-   Aucun bouton, message, "puis", vitesse ni bandeau d'arrivee : seulement la prochaine manoeuvre. */
+   Seule la prochaine manoeuvre reste affichee (reperes data-pip : les noms de classes sont hashes en production). */
 html.viago-pip button,
 html.viago-pip [role="status"]:not(header),
 html.viago-pip .maplibregl-ctrl,
-html.viago-pip [class*="thenChip"],
-html.viago-pip [class*="dock"],
-html.viago-pip [class*="speed"],
-html.viago-pip [class*="roadChip"],
-html.viago-pip [class*="signalChip"],
-html.viago-pip [class*="turnHint"],
-html.viago-pip [class*="controls"] {
+html.viago-pip [data-pip="hide"] {
   display: none !important;
 }
-html.viago-pip [class*="top"] { left: 4px !important; right: 4px !important; top: 4px !important; }
-html.viago-pip [class*="turnCard"] {
+html.viago-pip [data-pip="turn"] {
   padding: 4px 6px !important; gap: 6px !important; min-height: 0 !important; border-radius: 12px !important;
 }
-html.viago-pip [class*="turnArrow"] { transform: scale(0.6); transform-origin: left center; width: 28px !important; }
-html.viago-pip [class*="turnDistance"] { font-size: 20px !important; line-height: 1.05 !important; }
-html.viago-pip [class*="turnStreet"] {
+html.viago-pip [data-pip="arrow"] { transform: scale(0.6); transform-origin: left center; width: 28px !important; }
+html.viago-pip [data-pip="dist"] { font-size: 20px !important; line-height: 1.05 !important; }
+html.viago-pip [data-pip="street"] {
   font-size: 11px !important; line-height: 1.1 !important;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
 }
