@@ -210,12 +210,15 @@ function routeVisualBearing(route: ViagoPoint[] | null, at: ViagoPoint | null): 
 
 // Cap "vers l'avant" : direction de la route sur ~50 m devant la position (vue GPS : la route monte vers le haut).
 // Purement visuel : ne change ni la vitesse, ni la progression, ni les annonces.
-function routeLookAheadBearing(route: ViagoPoint[] | null, at: ViagoPoint | null, aheadM = 50): number | null {
+function routeLookAheadBearing(route: ViagoPoint[] | null, at: ViagoPoint | null, aheadM = 50,
+  cum?: number[], fromM?: number, toM?: number): number | null {
   if (!route || route.length < 2 || !at) return null;
   const mx = 111320 * Math.cos((at.lat * Math.PI) / 180);
   const my = 110574;
   let bi = -1, bt = 0, bd = Number.POSITIVE_INFINITY;
   for (let i = 0; i < route.length - 1; i++) {
+    // Fenetre le long du trace (progression confirmee) : ne jamais prendre la direction d'un tronçon voisin ou d'un retour du trace.
+    if (cum && fromM !== undefined && toM !== undefined && (cum[i + 1] < fromM || cum[i] > toM)) continue;
     const a = route[i], b = route[i + 1];
     const ax = (a.lng - at.lng) * mx, ay = (a.lat - at.lat) * my;
     const vx = (b.lng - a.lng) * mx, vy = (b.lat - a.lat) * my;
@@ -785,7 +788,10 @@ export default function ViagoMapLibre(props: Props) {
       if (approxFollowing) lastApproxCamera.current = { point: cameraPoint, at: Date.now() };
       else lastFootCamera.current = null;
       const headingReady = !walking && props.gpsFixValid && props.motionPhase === "moving" && bearingValid(props.vehicleHeading);
-      const routeAhead = routeLookAheadBearing(props.route, cameraPoint);
+      const cumCam = routeCumRef.current?.route === props.route ? routeCumRef.current!.cum : undefined;
+      const baseAlong = Math.max(doneAlongRef.current, typeof props.progressMeters === "number" ? props.progressMeters : 0);
+      const routeAhead = routeLookAheadBearing(props.route, cameraPoint, 50, cumCam, Math.max(0, baseAlong - 40), baseAlong + 200)
+        ?? routeLookAheadBearing(props.route, cameraPoint);
       // Cap de la carte : la route devant le vehicule est toujours verticale (comme Waze).
       // Calcule depuis le trace, donc stable : aucun tremblement du cap GPS a l'arret.
       const lastCam = lastCarCamera.current;
