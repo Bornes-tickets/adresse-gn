@@ -786,14 +786,16 @@ export default function ViagoMapLibre(props: Props) {
       else lastFootCamera.current = null;
       const headingReady = !walking && props.gpsFixValid && props.motionPhase === "moving" && bearingValid(props.vehicleHeading);
       const routeAhead = routeLookAheadBearing(props.route, cameraPoint);
-      // Arret / tres faible vitesse : la camera ne bouge pas (derive GPS, cap Doppler instable a l'arret).
-      const crawling = !walking && (props.speedKmh ?? 0) < 4;
+      // Cap de la carte : la route devant le vehicule est toujours verticale (comme Waze).
+      // Calcule depuis le trace, donc stable : aucun tremblement du cap GPS a l'arret.
       const lastCam = lastCarCamera.current;
+      const steadyBearing = routeAhead ?? (headingReady && (props.speedKmh ?? 0) >= 7
+        ? (props.vehicleHeading ?? 0) : (lastCam?.bearing ?? 0));
+      // Arret / tres faible vitesse : la camera ne bouge pas tant que la position et l'orientation sont deja bonnes.
+      const crawling = !walking && (props.speedKmh ?? 0) < 4;
+      const bearingGap = lastCam ? Math.abs(((steadyBearing - lastCam.bearing + 540) % 360) - 180) : 180;
       if (!recenterRequested && followedRef.current && crawling && lastCam &&
-          visualDistanceM(lastCam.point, cameraPoint) < 15) return;
-      const steadyBearing = headingReady && (props.speedKmh ?? 0) >= 7
-        ? (props.vehicleHeading ?? 0)
-        : (lastCam?.bearing ?? routeAhead ?? 0);
+          visualDistanceM(lastCam.point, cameraPoint) < 15 && bearingGap < 12) return;
       // Fenetre flottante : vue de dessus, plus large, pour que le trace devant soit visible.
       const pip = document.documentElement.classList.contains("viago-pip");
       map.easeTo({ center: [cameraPoint.lng, cameraPoint.lat],
