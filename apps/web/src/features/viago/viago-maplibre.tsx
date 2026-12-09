@@ -660,7 +660,9 @@ export default function ViagoMapLibre(props: Props) {
         doneAlongRef.current = 0;
       }
       const { cum } = routeCumRef.current;
-      const trackPoint = props.pedestrianMode ? (props.pedestrianPosition ?? null) : (everConfirmedRef.current ? shown : null);
+      // A pied : le trace n'est grise qu'avec la progression confirmee (jamais avec l'estimation GPS brute,
+      // qui derive de quelques metres a l'arret et grisait le trace alors que le pieton n'avait pas bouge).
+      const trackPoint = props.pedestrianMode ? null : (everConfirmedRef.current ? shown : null);
       // Progression confirmee disponible : elle seule decoupe le trace (jamais le point affiche, qui peut
       // se coller a un troncon voisin et griser a tort la suite du trajet apres un virage).
       if (trackPoint && typeof props.progressMeters !== "number") {
