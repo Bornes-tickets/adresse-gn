@@ -170,6 +170,157 @@ def _load_stock_beacon_for_update(
     return dict(zip(keys, row))
 
 
+_PLAN_BY_CATEGORY = {
+    "residential": "residentiel_standard",
+    "residential_plus": "residentiel_premium",
+}
+
+
+def _assign_via_admin_grant(
+    *,
+    task: dict[str, Any],
+    actor_id: str,
+    agent_id: str,
+    stock_beacon_id: str | None,
+) -> dict[str, Any]:
+    """Demande hors commande : l'agent doit pouvoir la voir et la poser.
+
+    Tout le parcours terrain (liste, fiche, photos, validation de pose) repose
+    sur une commande payee. On reutilise donc le circuit « attribution sans
+    commande client » : commande offerte a 0 GNF, adresse provisoire (centre de
+    la commune, ou position cible si elle existe) que l'agent fixe a la pose.
+    La tache generique d'origine est alors cloturee comme executee par ce circuit.
+    """
+    from .admin_grant_installation import (
+        AdminGrantError,
+        grant_installation_without_order,
+    )
+
+    plan_code = _PLAN_BY_CATEGORY.get(str(task["category"]))
+    if plan_code is None:
+        raise PhysicalWorkflowStateError(
+            "Cette catégorie de balise ne peut pas être posée sans commande."
+        )
+
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """
+            SELECT
+                ir.customer_id::text,
+                ir.title,
+                it.site_name,
+                it.access_point_note,
+                CASE WHEN it.target_location IS NULL THEN NULL
+                     ELSE ST_Y(it.target_location::geometry) END,
+                CASE WHEN it.target_location IS NULL THEN NULL
+                     ELSE ST_X(it.target_location::geometry) END,
+                it.target_accuracy_m
+            FROM public.installation_tasks it
+            JOIN public.installation_requests ir
+              ON ir.id = it.request_id
+            WHERE it.id = %s
+            """,
+            [task["id"]],
+        )
+        meta = cursor.fetchone()
+
+    owner_id = meta[0] or str(actor_id)
+    place_name = (
+        meta[2] or meta[1] or str(task["reference"])
+    )
+
+    try:
+        granted = grant_installation_without_order(
+            actor_id=str(actor_id),
+            owner_id=owner_id,
+            plan_code=plan_code,
+            place_name=str(place_name)[:200],
+            place_type="other",
+            commune_id=str(task["commune_id"]),
+            latitude=float(meta[4]) if meta[4] is not None else None,
+            longitude=float(meta[5]) if meta[5] is not None else None,
+            accuracy_m=float(meta[6]) if meta[6] is not None else None,
+            access_point_note=meta[3],
+            agent_id=str(agent_id),
+            stock_beacon_id=stock_beacon_id or None,
+        )
+    except AdminGrantError as exc:
+        raise PhysicalWorkflowStateError(str(exc)) from exc
+
+    fulfillment = granted.get("fulfillment") or {}
+    assignment = granted.get("assignment") or {}
+    beacon_id = str(
+        assignment.get("beacon_id")
+        or fulfillment.get("beacon_id")
+        or ""
+    )
+    public_number = str(
+        assignment.get("public_number")
+        or fulfillment.get("public_number")
+        or ""
+    )
+
+    with connection.cursor() as cursor:
+        cursor.execute(
+            """
+            UPDATE public.installation_tasks
+            SET
+                status = 'cancelled',
+                notes = %s,
+                updated_at = NOW()
+            WHERE id = %s
+              AND status = 'pending'
+            """,
+            [
+                f"Exécutée via {granted['order_ref']} (pose sans commande).",
+                task["id"],
+            ],
+        )
+        cursor.execute(
+            """
+            UPDATE public.installation_requests ir
+            SET status = 'completed', updated_at = NOW()
+            WHERE ir.id = %s
+              AND NOT EXISTS (
+                  SELECT 1 FROM public.installation_tasks x
+                  WHERE x.request_id = ir.id
+                    AND x.status <> 'cancelled'
+              )
+            """,
+            [task["request_id"]],
+        )
+
+    _set_request_in_progress(request_id=str(task["request_id"]))
+
+    _insert_audit(
+        actor_id=actor_id,
+        action="installation_task.assign.supervisor.admin_grant_bridge.v1",
+        task_id=str(task["id"]),
+        before={"status": "pending"},
+        after={
+            "status": "cancelled",
+            "bridged_order_ref": str(granted["order_ref"]),
+            "assigned_agent_id": str(agent_id),
+            "beacon_id": beacon_id,
+        },
+    )
+
+    return {
+        "ok": True,
+        "status": "assigned",
+        "idempotent": False,
+        "installation_task_id": str(task["id"]),
+        "request_id": str(task["request_id"]),
+        "request_reference": str(task["reference"]),
+        "beacon_id": beacon_id,
+        "public_number": public_number,
+        "agent_id": str(agent_id),
+        "source_type": str(task["source_type"]),
+        "order_ref": str(granted["order_ref"]),
+        "bridged_admin_grant": True,
+    }
+
+
 def _auto_pick_stock_beacon(
     *,
     task: dict[str, Any],
@@ -557,6 +708,14 @@ def assign_generic_installation_task(
                 actor_id=actor_id,
                 agent_id=agent_id,
             )
+
+    if str(task["source_type"]) != "customer_order":
+        return _assign_via_admin_grant(
+            task=task,
+            actor_id=actor_id,
+            agent_id=agent_id,
+            stock_beacon_id=stock_beacon_id,
+        )
 
     if not stock_beacon_id:
         stock_beacon_id = _auto_pick_stock_beacon(task=task)
