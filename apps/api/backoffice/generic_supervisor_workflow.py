@@ -189,7 +189,7 @@ def _assign_via_admin_grant(
     sur une commande payee. On reutilise donc le circuit « attribution sans
     commande client » : commande offerte a 0 GNF, adresse provisoire (centre de
     la commune, ou position cible si elle existe) que l'agent fixe a la pose.
-    La tache generique d'origine est alors cloturee comme executee par ce circuit.
+    La tache generique d'origine est alors annulee (executee par ce circuit) ; la demande reste en cours et la pose est validee par le superviseur.
     """
     from .admin_grant_installation import (
         AdminGrantError,
@@ -276,19 +276,8 @@ def _assign_via_admin_grant(
                 task["id"],
             ],
         )
-        cursor.execute(
-            """
-            UPDATE public.installation_requests ir
-            SET status = 'completed', updated_at = NOW()
-            WHERE ir.id = %s
-              AND NOT EXISTS (
-                  SELECT 1 FROM public.installation_tasks x
-                  WHERE x.request_id = ir.id
-                    AND x.status <> 'cancelled'
-              )
-            """,
-            [task["request_id"]],
-        )
+        # La demande reste « en cours » : la pose doit encore etre faite par
+        # l'agent puis validee par le superviseur (circuit Installations).
 
     _set_request_in_progress(request_id=str(task["request_id"]))
 
