@@ -705,6 +705,29 @@ export default function ViagoMapLibre(props: Props) {
     props.pedestrianMode, props.pedestrianPosition, props.pedestrianAccuracyM, props.profile,
     props.vehicleHeading, props.navigationActive, props.followUser, props.motionPhase, props.gpsFixValid, props.visualGpsUsable]);
 
+  // Entree / sortie de la fenetre flottante : redimensionne la carte et recadre tout de suite sur le vehicule.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !loaded) return;
+    const root = document.documentElement;
+    let wasPip = root.classList.contains("viago-pip");
+    const observer = new MutationObserver(() => {
+      const pip = root.classList.contains("viago-pip");
+      if (pip === wasPip) return;
+      wasPip = pip;
+      window.setTimeout(() => {
+        map.resize();
+        const p = shownVehicleRef.current;
+        if (p && props.navigationActive) {
+          map.easeTo({ center: [p.lng, p.lat], zoom: pip ? 15.8 : 17, pitch: pip ? 0 : (props.pedestrianMode ? 0 : 50),
+            offset: [0, Math.round(map.getContainer().clientHeight * (pip ? 0.18 : 0.22))], duration: 300, essential: true });
+        }
+      }, 250);
+    });
+    observer.observe(root, { attributes: true, attributeFilter: ["class"] });
+    return () => observer.disconnect();
+  }, [loaded, props.navigationActive, props.pedestrianMode]);
+
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !loaded) return;
@@ -762,11 +785,13 @@ export default function ViagoMapLibre(props: Props) {
       else lastFootCamera.current = null;
       const headingReady = !walking && props.gpsFixValid && props.motionPhase === "moving" && bearingValid(props.vehicleHeading);
       const routeAhead = routeLookAheadBearing(props.route, cameraPoint);
+      // Fenetre flottante : vue de dessus, plus large, pour que le trace devant soit visible.
+      const pip = document.documentElement.classList.contains("viago-pip");
       map.easeTo({ center: [cameraPoint.lng, cameraPoint.lat],
-        offset: [0, walking ? 0 : Math.round(map.getContainer().clientHeight * 0.22)],
-        zoom: walking ? 17.0 : (props.visualGpsUsable ? (props.gpsFixValid ? drivingZoom(props.speedKmh) : 16.8) : 16.5),
+        offset: [0, pip ? Math.round(map.getContainer().clientHeight * 0.18) : walking ? 0 : Math.round(map.getContainer().clientHeight * 0.22)],
+        zoom: pip ? 15.8 : walking ? 17.0 : (props.visualGpsUsable ? (props.gpsFixValid ? drivingZoom(props.speedKmh) : 16.8) : 16.5),
         bearing: headingReady ? (props.vehicleHeading ?? 0) : (routeAhead ?? 0),
-        pitch: walking ? 0 : 50,
+        pitch: pip || walking ? 0 : 50,
         padding: { top: 0, right: 0, bottom: 0, left: 0 },
         duration: recenterRequested ? 450 : (followedRef.current ? 900 : 0), essential: true, easing: (t: number) => t,
       });
