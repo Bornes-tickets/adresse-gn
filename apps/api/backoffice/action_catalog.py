@@ -574,6 +574,14 @@ ACTION_DEFINITIONS: dict[str, list[dict[str, Any]]] = {
     ],
     "ops_beacons": [],
     "ops_stock": [
+        action(
+            "quick_receive",
+            "Réceptionner le lot (QC conforme)",
+            "row",
+            OPS,
+            [field("quantity_received", "Quantité reçue (vide = tout le reste du lot)", "number")],
+            confirm="Réceptionner ce lot avec un contrôle qualité conforme ? Les balises deviendront disponibles en stock.",
+        ),
         action("set_status", "Changer le statut", "row", OPS, [field("status", "Statut", "select", required=True, options=LOT_STATUS_OPTIONS, default_from="status"), field("note", "Note", "textarea")]),
         action("add_event", "Ajouter une note", "row", OPS, [field("note", "Note", "textarea", required=True)]),
     ],

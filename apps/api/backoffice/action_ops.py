@@ -254,6 +254,61 @@ def update_po(actor: dict[str, Any], lot_id: str, data: dict[str, Any]) -> dict[
 
 
 @transaction.atomic
+def quick_receive_lot(
+    actor: dict[str, Any],
+    lot_id: str,
+    data: dict[str, Any],
+) -> dict[str, Any]:
+    """Reception en un clic : bon de commande cree si absent, puis reception
+    conforme (QC passe) du reste du lot. Libere les balises en stock."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT quantity FROM public.lots WHERE id = %s",
+            [lot_id],
+        )
+        lot = cursor.fetchone()
+        if not lot:
+            raise ActionError("Lot introuvable.", status="not_found", http_status=404)
+        cursor.execute(
+            """
+            SELECT COALESCE(SUM(quantity_received), 0)::integer
+            FROM public.delivery_notes
+            WHERE lot_id = %s AND qc_passed IS TRUE
+            """,
+            [lot_id],
+        )
+        already = int(cursor.fetchone()[0] or 0)
+
+    remaining = int(lot[0] or 0) - already
+    if remaining <= 0:
+        raise ActionError(
+            "Ce lot est déjà entièrement réceptionné.",
+            status="already_received",
+            http_status=409,
+        )
+
+    wanted = data.get("quantity_received")
+    quantity = int_value(wanted) if wanted not in {None, ""} else remaining
+    if quantity <= 0 or quantity > remaining:
+        raise ActionError(
+            f"Quantité invalide : entre 1 et {remaining} balise(s) restantes."
+        )
+
+    with transaction.atomic():
+        generate_po(actor, lot_id)
+        result = generate_dn(
+            actor,
+            lot_id,
+            {
+                "quantity_received": quantity,
+                "qc_passed": True,
+                "notes": optional_text(data, "notes")
+                or "Réception rapide (QC conforme).",
+            },
+        )
+    return {**result, "quick_receive": True}
+
+
 def generate_dn(
     actor: dict[str, Any],
     lot_id: str,

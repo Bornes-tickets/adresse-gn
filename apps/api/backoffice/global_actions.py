@@ -481,6 +481,10 @@ def execute_action(
         return claim_decide(actor, row, data)
 
     if resource == "ops_stock":
+        if action == "quick_receive":
+            from .action_ops import quick_receive_lot
+
+            return quick_receive_lot(actor, row, data)
         if action == "set_status":
             return lot_set_status(actor, row, data)
         if action == "add_event":
