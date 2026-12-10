@@ -39,31 +39,27 @@ SPACE_NAVIGATION = {
         },
         {
             "href": "/supervisor/balises-disponibles",
-            "label": "Balises disponibles",
+            "label": "1 · Confier des balises",
+        },
+        {
+            "href": "/supervisor/agents",
+            "label": "2 · Suivi des agents",
+        },
+        {
+            "href": "/supervisor/installations",
+            "label": "3 · Poses à valider",
         },
         {
             "href": "/supervisor/affectations",
-            "label": "Affectations",
+            "label": "Demandes à traiter",
         },
         {
             "href": "/supervisor/planning",
             "label": "Planification",
         },
         {
-            "href": "/supervisor/agents",
-            "label": "Agents",
-        },
-        {
-            "href": "/supervisor/installations",
-            "label": "Installations / QC",
-        },
-        {
             "href": "/supervisor/report-installations",
-            "label": "Rapport installations",
-        },
-        {
-            "href": "/supervisor/consultations",
-            "label": "Consultations",
+            "label": "Rapport des poses",
         },
         {
             "href": "/supervisor/signalements",
@@ -72,6 +68,10 @@ SPACE_NAVIGATION = {
         {
             "href": "/supervisor/reclamations",
             "label": "Réclamations",
+        },
+        {
+            "href": "/supervisor/consultations",
+            "label": "Consultations",
         },
     ],
     "ops": [

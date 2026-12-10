@@ -1856,7 +1856,7 @@ export function SupervisorAssignmentsPage() {
     <div className="space-y-5">
       <PageHeader
         eyebrow="Supervision · Affectation"
-        title="Affectations terrain"
+        title="Demandes à traiter"
         description="Sélectionnez une ou plusieurs demandes, choisissez l’agent : la balise compatible est attribuée automatiquement. Vous pouvez aussi attribuer sans commande client."
         icon={UserRoundCheck}
         actions={
@@ -2751,7 +2751,7 @@ export function SupervisorInstallationsQcPage() {
     <div className="space-y-5">
       <PageHeader
         eyebrow="Supervision · Installation terrain"
-        title="Installations & contrôle QC"
+        title="Poses à valider"
         description="Contrôlez les installations réalisées par les agents : photo, position GPS et cohérence avec la commune."
         icon={ClipboardCheck}
         actions={
