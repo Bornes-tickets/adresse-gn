@@ -56,6 +56,15 @@ def lot_set_status(actor: dict[str, Any], row_id: str, data: dict[str, Any]) -> 
     note = optional_text(data, "note")
     if status not in LOT_STATUSES:
         raise ActionError("Statut de lot invalide.")
+    if status == "received":
+        raise ActionError(
+            "Le statut « Reçu » ne libère pas les balises en stock. Utilisez "
+            "Commandes fournisseurs → « Enregistrer une réception / QC » "
+            "(quantité reçue + QC conforme) : le lot passe alors en « Reçu » "
+            "et les balises deviennent disponibles.",
+            status="use_reception",
+            http_status=409,
+        )
     with connection.cursor() as cursor:
         cursor.execute("SELECT status FROM public.lots WHERE id = %s FOR UPDATE", [row_id])
         row = cursor.fetchone()
@@ -144,6 +153,7 @@ def supplier_upsert(actor: dict[str, Any], data: dict[str, Any]) -> dict[str, An
     return {"ok": True, "status": "saved", "supplier_id": str(result_id)}
 
 
+@transaction.atomic
 def generate_po(actor: dict[str, Any], lot_id: str) -> dict[str, Any]:
     with connection.cursor() as cursor:
         cursor.execute(
