@@ -397,6 +397,23 @@ def execute_action(
             return doc_review(actor, row, data)
 
     if resource == "supervisor_available_beacons":
+        if action == "hand_over":
+            from .beacon_handover import hand_over_beacons
+
+            raw_ids = data.get("beacon_ids")
+            if isinstance(raw_ids, str):
+                raw_ids = [part for part in raw_ids.replace(";", ",").split(",")]
+            try:
+                return hand_over_beacons(
+                    actor_id=actor["user_id"],
+                    agent_id=required_text(data, "agent_id", "L'agent"),
+                    beacon_ids=list(raw_ids or []),
+                )
+            except PhysicalWorkflowStateError as exc:
+                raise ActionError(
+                    str(exc), status="conflict", http_status=409
+                ) from exc
+
         if action == "assign_to_request":
             try:
                 return assign_generic_installation_task(

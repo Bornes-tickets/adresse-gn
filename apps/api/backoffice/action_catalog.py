@@ -369,6 +369,17 @@ ACTION_DEFINITIONS: dict[str, list[dict[str, Any]]] = {
     ],
     "supervisor_available_beacons": [
         action(
+            "hand_over",
+            "Confier à un agent",
+            "global",
+            SUPERVISOR,
+            [
+                field("agent_id", "Agent", "select", source="active_agents", required=True),
+                field("beacon_ids", "Balises", "hidden", required=True),
+            ],
+            confirm="Confier ces balises à l'agent sélectionné ?",
+        ),
+        action(
             "assign_to_request",
             "Affecter",
             "row",

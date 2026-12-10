@@ -1157,22 +1157,82 @@ export function SupervisorAvailableBeaconsPage() {
       "supervisor_available_beacons",
     );
 
-  const [
-    query,
-    setQuery,
-  ] = useState("");
+  const [query, setQuery] =
+    useState("");
+  const [commune, setCommune] =
+    useState("");
+  const [category, setCategory] =
+    useState("");
+  const [selected, setSelected] =
+    useState<string[]>([]);
+  const [agent, setAgent] =
+    useState("");
+  const [busy, setBusy] =
+    useState(false);
+  const [report, setReport] =
+    useState<{
+      ok: boolean;
+      text: string;
+    } | null>(null);
 
+
+  const stock =
+    useMemo(
+      () =>
+        resource.items.filter(
+          (row) =>
+            isV1Row(row)
+            && asString(
+              row.status,
+            ) === "available",
+        ),
+      [resource.items],
+    );
+
+  const communes =
+    useMemo(
+      () =>
+        Array.from(
+          new Set(
+            stock.map(
+              (row) =>
+                asString(
+                  row.commune_code_at_issue,
+                ),
+            ).filter(Boolean),
+          ),
+        ).sort(),
+      [stock],
+    );
+
+  const categories =
+    useMemo(
+      () =>
+        Array.from(
+          new Set(
+            stock.map(
+              (row) =>
+                asString(row.category),
+            ).filter(Boolean),
+          ),
+        ).sort(),
+      [stock],
+    );
 
   const rows =
     useMemo(
       () =>
         searchRows(
-          resource.items.filter(
+          stock.filter(
             (row) =>
-              isV1Row(row)
-              && asString(
-                row.status,
-              ) === "available",
+              (!commune
+                || asString(
+                  row.commune_code_at_issue,
+                ) === commune)
+              && (!category
+                || asString(
+                  row.category,
+                ) === category),
           ),
           query,
           [
@@ -1184,10 +1244,35 @@ export function SupervisorAvailableBeaconsPage() {
           ],
         ),
       [
+        stock,
+        commune,
+        category,
         query,
-        resource.items,
       ],
     );
+
+  const rowIds =
+    rows.map(
+      (row) => asString(row.id),
+    );
+
+  const selectedIds =
+    selected.filter(
+      (id) => rowIds.includes(id),
+    );
+
+  const handOver =
+    actionsByKeys(
+      actionCatalog.actions,
+      ["hand_over"],
+    )[0];
+
+  const agentOptions =
+    handOver?.fields
+      ?.find(
+        (field) =>
+          field.name === "agent_id",
+      )?.options ?? [];
 
 
   function refreshAll() {
@@ -1195,13 +1280,98 @@ export function SupervisorAvailableBeaconsPage() {
     actionCatalog.refresh();
   }
 
+  function toggle(id: string) {
+    setSelected(
+      (current) =>
+        current.includes(id)
+          ? current.filter(
+              (item) => item !== id,
+            )
+          : [...current, id],
+    );
+  }
+
+  async function confier() {
+    if (
+      !agent
+      || !selectedIds.length
+      || busy
+    ) {
+      return;
+    }
+
+    setBusy(true);
+    setReport(null);
+
+    try {
+      const token =
+        await getAccessToken();
+
+      if (!token) {
+        throw new Error(
+          "Session expirée.",
+        );
+      }
+
+      const result =
+        await executeBackofficeAction(
+          token,
+          "supervisor_available_beacons",
+          "hand_over",
+          {
+            data: {
+              agent_id: agent,
+              beacon_ids: selectedIds,
+              _origin:
+                window.location.origin,
+            },
+          },
+        );
+
+      const done =
+        Number(result.done_count ?? 0);
+      const failed =
+        (result.failed as Array<{
+          beacon: string;
+          error: string;
+        }> | undefined) ?? [];
+
+      setReport({
+        ok: failed.length === 0,
+        text:
+          `${done} balise(s) confiée(s) à l’agent`
+          + (failed.length
+            ? ` · ${failed.length} refusée(s) : `
+              + failed
+                .map(
+                  (item) =>
+                    `${item.beacon} (${item.error})`,
+                )
+                .join(" | ")
+            : ". L’agent les voit dans « Mes tâches »."),
+      });
+      setSelected([]);
+      refreshAll();
+    } catch (error) {
+      setReport({
+        ok: false,
+        text:
+          error instanceof Error
+            ? error.message
+            : "Action impossible.",
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
+
 
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Supervision · Stock terrain"
-        title="Balises disponibles"
-        description="Stock physique reçu par l’équipe OPS et prêt à être affecté à un agent."
+        eyebrow="Supervision · Balises"
+        title="Confier des balises aux agents"
+        description="Cochez les balises en stock, choisissez l’agent, cliquez sur « Confier ». L’agent les voit aussitôt et les pose à l’adresse qu’il détermine sur place. Aucune demande ni commande n’est nécessaire."
         icon={Boxes}
         actions={
           <RefreshButton
@@ -1213,30 +1383,155 @@ export function SupervisorAvailableBeaconsPage() {
         meta={
           <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800">
             {formatNumber(
-              rows.length,
+              stock.length,
             )}
-            {" balise(s) prête(s)"}
+            {" balise(s) en stock"}
           </span>
         }
       />
 
       <SectionCard
-        title="Stock prêt terrain"
-        description="Numéro, compatibilité territoriale et action d’affectation au même endroit."
+        title="Stock prêt pour le terrain"
+        description="Balises reçues et contrôlées par l’équipe OPS."
         icon={PackageCheck}
       >
-        <div className="mb-4 max-w-xl">
+        <div className="mb-4 grid gap-3 lg:grid-cols-[minmax(0,1fr)_200px_220px]">
           <SearchBox
             value={query}
             onChange={
               setQuery
             }
-            placeholder="Rechercher un numéro, une commune, un type ou un lot…"
+            placeholder="Rechercher un numéro, un lot…"
           />
+
+          <select
+            value={commune}
+            onChange={(event) =>
+              setCommune(
+                event.target.value,
+              )
+            }
+            className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm"
+          >
+            <option value="">
+              Toutes les communes
+            </option>
+            {communes.map(
+              (code) => (
+                <option
+                  key={code}
+                  value={code}
+                >
+                  {code}
+                </option>
+              ),
+            )}
+          </select>
+
+          <select
+            value={category}
+            onChange={(event) =>
+              setCategory(
+                event.target.value,
+              )
+            }
+            className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm"
+          >
+            <option value="">
+              Tous les types
+            </option>
+            {categories.map(
+              (code) => (
+                <option
+                  key={code}
+                  value={code}
+                >
+                  {categoryLabel(code)}
+                </option>
+              ),
+            )}
+          </select>
         </div>
 
+        {rows.length ? (
+          <div className="sticky top-2 z-10 mb-3 flex flex-col gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/95 p-3 shadow-sm backdrop-blur sm:flex-row sm:items-center">
+            <label className="flex items-center gap-2 text-xs font-semibold text-emerald-900">
+              <input
+                type="checkbox"
+                checked={
+                  selectedIds.length > 0
+                  && selectedIds.length
+                    === rowIds.length
+                }
+                onChange={(event) =>
+                  setSelected(
+                    event.target.checked
+                      ? rowIds
+                      : [],
+                  )
+                }
+              />
+              Tout sélectionner ({rowIds.length})
+            </label>
+
+            <select
+              value={agent}
+              onChange={(event) =>
+                setAgent(
+                  event.target.value,
+                )
+              }
+              className="h-10 min-w-0 flex-1 rounded-xl border border-emerald-200 bg-white px-3 text-sm"
+            >
+              <option value="">
+                Choisir l’agent…
+              </option>
+              {agentOptions.map(
+                (option) => (
+                  <option
+                    key={option.value}
+                    value={option.value}
+                  >
+                    {option.label}
+                  </option>
+                ),
+              )}
+            </select>
+
+            <button
+              type="button"
+              disabled={
+                !agent
+                || !selectedIds.length
+                || busy
+              }
+              onClick={() =>
+                void confier()
+              }
+              className="h-10 rounded-xl bg-emerald-700 px-4 text-sm font-semibold text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {busy
+                ? "En cours…"
+                : `Confier ${selectedIds.length || ""} balise(s)`}
+            </button>
+          </div>
+        ) : null}
+
+        {report ? (
+          <p
+            className={[
+              "mb-3 rounded-xl border px-3 py-2 text-xs",
+              report.ok
+                ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+                : "border-amber-200 bg-amber-50 text-amber-900",
+            ].join(" ")}
+          >
+            {report.text}
+          </p>
+        ) : null}
+
         {resource.loading ? (
-          <LoadingState label="Chargement des balises disponibles…" />
+          <LoadingState label="Chargement du stock…" />
         ) : resource.error
           || actionCatalog.error ? (
           <ErrorState
@@ -1250,154 +1545,62 @@ export function SupervisorAvailableBeaconsPage() {
             }
           />
         ) : rows.length ? (
-          <div className="grid gap-3">
+          <ul className="divide-y divide-slate-100 overflow-hidden rounded-2xl border border-slate-200 bg-white">
             {rows.map(
-              (row) => (
-                <article
-                  key={
-                    asString(
-                      row.id,
-                    )
-                  }
-                  className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
-                >
-                  <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_220px] lg:items-center">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-base font-semibold text-slate-950">
+              (row) => {
+                const id =
+                  asString(row.id);
+
+                return (
+                  <li key={id}>
+                    <label className="flex cursor-pointer items-center gap-3 px-4 py-3 transition hover:bg-slate-50">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.includes(
+                          id,
+                        )}
+                        onChange={() =>
+                          toggle(id)
+                        }
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-mono text-sm font-semibold text-slate-950">
                           {formatV1PublicNumber(
                             row.public_number,
                           )}
-                        </p>
-
-                        <StatusBadge
-                          status="available"
-                          label="Disponible"
-                        />
-                      </div>
-
-                      <div className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                        <div>
-                          <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                            Commune
-                          </p>
-                          <p className="mt-1 text-sm font-semibold text-slate-800">
-                            {asString(
-                              row.commune_code_at_issue,
-                            )
-                            || "—"}
-                          </p>
-                        </div>
-
-                        <div>
-                          <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                            Type
-                          </p>
-                          <p className="mt-1 text-sm font-semibold text-slate-800">
-                            {categoryLabel(
-                              row.category,
-                            )}
-                          </p>
-                        </div>
-
-                        <div>
-                          <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                            Lot
-                          </p>
-                          <p className="mt-1 truncate text-sm font-semibold text-slate-800">
-                            {asString(
-                              row.lot_code,
-                            )
-                            || "—"}
-                          </p>
-                        </div>
-
-                        <div>
-                          <p className="text-[10px] font-bold uppercase tracking-wide text-slate-400">
-                            Réception
-                          </p>
-                          <p className="mt-1 text-sm font-semibold text-slate-800">
-                            {formatDate(
-                              row.received_at,
-                            )}
-                          </p>
-                        </div>
-                      </div>
-
-                      <details className="mt-3 text-xs text-slate-500">
-                        <summary className="cursor-pointer font-semibold text-slate-600">
-                          Voir les détails techniques
-                        </summary>
-                        <div className="mt-2 grid gap-2 rounded-xl bg-slate-50 p-3 sm:grid-cols-3">
-                          <p>
-                            Fournisseur :
-                            {" "}
-                            {asString(
-                              row.supplier,
-                            )
-                            || "Non renseigné"}
-                          </p>
-                          <p>
-                            Lot :
-                            {" "}
-                            {asString(
-                              row.lot_status,
-                            )
-                            || "—"}
-                          </p>
-                          <p className="truncate">
-                            ID :
-                            {" "}
-                            {asString(
-                              row.id,
-                            )}
-                          </p>
-                        </div>
-                      </details>
-                    </div>
-
-                    <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4">
-                      <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-700">
-                        Action principale
-                      </p>
-                      <p className="mt-2 text-xs leading-5 text-emerald-900">
-                        Rattacher cette balise à une demande physique compatible et à un agent.
-                      </p>
-                      <div className="mt-3 [&_button]:w-full [&_button]:border-emerald-700 [&_button]:bg-emerald-700 [&_button]:px-4 [&_button]:py-3 [&_button]:font-semibold [&_button]:text-white [&_button]:hover:bg-emerald-800">
-                        <ResourceActionButtons
-                          resource="supervisor_available_beacons"
-                          actions={
-                            actionsByKeys(
-                              actionCatalog.actions,
-                              [
-                                "assign_to_request",
-                              ],
-                            )
-                          }
-                          row={row}
-                          scope="row"
-                          onComplete={
-                            refreshAll
-                          }
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </article>
-              ),
+                        </span>
+                        <span className="block text-xs text-slate-500">
+                          {categoryLabel(
+                            row.category,
+                          )}
+                          {" · "}
+                          {asString(
+                            row.commune_code_at_issue,
+                          )
+                          || "—"}
+                          {" · lot "}
+                          {asString(
+                            row.lot_code,
+                          )
+                          || "—"}
+                        </span>
+                      </span>
+                    </label>
+                  </li>
+                );
+              },
             )}
-          </div>
+          </ul>
         ) : (
           <EmptyState
-            title="Aucune balise disponible"
-            description="Les balises réceptionnées par l’équipe OPS avec contrôle qualité conforme apparaîtront ici."
+            title="Aucune balise en stock"
+            description="Les balises reçues par l’équipe OPS, avec contrôle qualité conforme, apparaîtront ici."
           />
         )}
       </SectionCard>
     </div>
   );
 }
-
 
 export function SupervisorAssignmentsPage() {
   const resource =
