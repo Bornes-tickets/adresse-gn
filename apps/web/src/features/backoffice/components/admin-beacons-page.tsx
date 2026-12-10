@@ -1088,6 +1088,19 @@ export function AdminBeaconsPage() {
         description="Créez de nouveaux numéros de balises et suivez chaque balise, de la réservation du numéro jusqu’à sa mise en service."
         icon={Hash}
         actions={
+          <div className="flex flex-wrap items-center gap-2">
+          <a
+            href="/supervisor/balises-disponibles"
+            className="inline-flex h-10 items-center gap-2 rounded-xl border border-violet-200 bg-violet-50 px-4 text-sm font-semibold text-violet-800 transition hover:bg-violet-100"
+          >
+            Affecter à un agent
+          </a>
+          <a
+            href="/supervisor/affectations"
+            className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+          >
+            Affectations
+          </a>
           <button
             type="button"
             aria-expanded={generationOpen}
@@ -1106,6 +1119,7 @@ export function AdminBeaconsPage() {
               ? "Fermer le formulaire"
               : "Générer des balises"}
           </button>
+          </div>
         }
       />
 
