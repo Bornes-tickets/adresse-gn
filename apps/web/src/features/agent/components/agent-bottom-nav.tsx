@@ -9,7 +9,7 @@ const tabs: Array<{
   label: string;
   href: string;
 }> = [
-  { key: "tasks", label: "Tâches", href: "/agent/tasks" },
+  { key: "tasks", label: "À poser", href: "/agent/tasks" },
   { key: "history", label: "Historique", href: "/agent/history" },
   { key: "profile", label: "Profil", href: "/agent/profile" },
 ];

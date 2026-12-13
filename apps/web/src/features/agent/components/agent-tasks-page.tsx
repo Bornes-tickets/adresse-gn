@@ -222,17 +222,17 @@ function taskStatusLabel(
       "planned" &&
     task.can_start_installation
   ) {
-    return "Prête à poser";
+    return "À poser";
   }
 
   if (
     task.status ===
     "assigned"
   ) {
-    return "Assignée";
+    return "En préparation";
   }
 
-  return "Planifiée";
+  return "À poser bientôt";
 }
 
 
@@ -866,7 +866,7 @@ export function AgentTasksPage() {
                 "
               />
 
-              Mes tâches
+              Mes balises à poser
             </h1>
 
             <p
@@ -876,16 +876,12 @@ export function AgentTasksPage() {
               "
             >
               {total > 0
-                ? `${total} intervention${
+                ? `${total} balise${
                     total > 1
                       ? "s"
                       : ""
-                  } assignée${
-                    total > 1
-                      ? "s"
-                      : ""
-                  }`
-                : "Aucune tâche assignée"}
+                  } à poser`
+                : "Rien à poser pour le moment"}
             </p>
           </div>
 
@@ -1295,7 +1291,7 @@ export function AgentTasksPage() {
                   text-slate-900
                 "
               >
-                Aucune balise assignée
+                Aucune balise à poser
               </p>
 
               <p
@@ -1306,9 +1302,10 @@ export function AgentTasksPage() {
                   text-slate-500
                 "
               >
-                Vos balises à installer
-                apparaîtront ici dès qu&apos;un
-                lot vous sera attribué.
+                Votre superviseur vous confie
+                des balises : elles apparaissent
+                ici, prêtes à poser. Vous
+                choisissez l&apos;adresse sur place.
               </p>
             </CardContent>
           </Card>
@@ -1326,7 +1323,7 @@ export function AgentTasksPage() {
                 text-slate-500
               "
             >
-              Aucune tâche ne correspond
+              Aucune balise ne correspond
               à « {query} ».
             </CardContent>
           </Card>
@@ -1533,7 +1530,7 @@ export function AgentTasksPage() {
                               <span>
                                 {ready
                                   ? "Poser"
-                                  : "Attente"}
+                                  : "Bientôt"}
                               </span>
 
                               <ChevronRight
@@ -1579,8 +1576,10 @@ export function AgentTasksPage() {
                             </div>
 
                             {(
-                              task.site
-                                .place_name ||
+                              (task.site.place_name &&
+                                !/^Balise .* à poser$/.test(
+                                  task.site.place_name,
+                                )) ||
                               task.site
                                 .address_line
                             ) && (
@@ -1601,8 +1600,11 @@ export function AgentTasksPage() {
 
                                 <span>
                                   {[
-                                    task.site
-                                      .place_name,
+                                    /^Balise .* à poser$/.test(
+                                      task.site.place_name ?? "",
+                                    )
+                                      ? null
+                                      : task.site.place_name,
                                     task.site
                                       .address_line,
                                   ]
@@ -1645,8 +1647,8 @@ export function AgentTasksPage() {
 
                                   <span className="text-[10px] text-slate-400">
                                     {task.site.commune_name
-                                      ? `Centre de ${task.site.commune_name} · position approximative`
-                                      : "Position approximative"}
+                                      ? `Adresse à déterminer sur place · ${task.site.commune_name}`
+                                      : "Adresse à déterminer sur place"}
                                   </span>
                                 </div>
                               );
