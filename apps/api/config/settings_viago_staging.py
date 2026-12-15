@@ -116,5 +116,6 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         **_rest.get("DEFAULT_THROTTLE_RATES", {}),
         "viago_staging_route": "120/min",
+        "viago_traffic_probe": "60/min",
     },
 }

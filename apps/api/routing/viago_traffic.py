@@ -106,6 +106,15 @@ def level_for(index: float) -> str:
     return LEVELS[-1][0]
 
 
+def level_for_ratio(ratio: float) -> str:
+    """Niveau a partir du retard mesure/estime (retard / duree sans trafic)."""
+    if ratio < 0.08:
+        return "fluide"
+    if ratio < 0.22:
+        return "dense"
+    return "tres_dense"
+
+
 def _reference_factor(profile: str, moment: datetime) -> float:
     return traffic_factor(profile, 30.0, moment)
 
@@ -132,8 +141,11 @@ def best_departure(profile: str, free_flow_s: float, now: datetime | None = None
     return {"depart_in_min": minutes, "depart_at": later.strftime("%H:%M"), "saves_min": int(round(saving / 60.0))}
 
 
+MIN_REAL_COVERAGE = 0.2   # part minimale du trajet couverte par des mesures reelles
+
+
 def summarize(profile: str, duration_s: float | None, free_flow_s: float | None,
-              now: datetime | None = None) -> dict | None:
+              now: datetime | None = None, real: tuple[int, int] | None = None) -> dict | None:
     """Resume de trafic a joindre a la reponse d'itineraire (None pour les pietons ou si desactive)."""
     if profile not in MAX_FACTOR or not _enabled() or duration_s is None:
         return None
@@ -141,14 +153,17 @@ def summarize(profile: str, duration_s: float | None, free_flow_s: float | None,
     index = min(1.0, congestion_index(moment) * _intensity())
     free = free_flow_s if free_flow_s is not None and free_flow_s > 0 else duration_s
     delay = max(0.0, duration_s - free)
-    level = level_for(index)
+    coverage = (real[0] / real[1]) if real and real[1] else 0.0
+    measured = coverage >= MIN_REAL_COVERAGE
+    level = level_for_ratio(delay / free) if measured else level_for(index)
     out = {
         "level": level,
         "label": LEVEL_LABELS[level],
         "index": round(index, 2),
         "delay_s": int(round(delay)),
         "free_flow_s": int(round(free)),
-        "source": "profile_estimate",
+        "source": "measured" if measured else "profile_estimate",
+        "coverage": round(coverage, 2),
     }
     tip = best_departure(profile, free, moment)
     if tip:

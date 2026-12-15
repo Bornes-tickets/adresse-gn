@@ -141,6 +141,8 @@ def _effective_speed(profile, speed_kmh, car_speed_kmh):
 RUSH_FACTOR = {"car": 1.35, "motorcycle": 1.15}
 # Somme des durees « sans trafic » de la route calculee (pour afficher le retard estime).
 _FREE_FLOW_ACC = contextvars.ContextVar("viago_free_flow_s", default=0.0)
+# (troncons ajustes par des mesures reelles, troncons au total) pour la route en cours de calcul.
+_TRAFFIC_REAL = contextvars.ContextVar("viago_traffic_real", default=(0, 0))
 
 
 def _rush_factor(profile, speed_kmh, now=None) -> float:
@@ -310,6 +312,22 @@ def _lines_for_portions(*, portions, profile: str,
             seconds = None
         out.append((line, distance, seconds))
     _FREE_FLOW_ACC.set(free_total)
+    # Phase 2 : mesures reelles anonymes (si le stockage est actif) fondues avec l'estimation par profil.
+    try:
+        from . import viago_traffic_store as _ts
+        if profile in ("car", "motorcycle") and _ts.enabled():
+            info = _ts.lookup([p[0] for p in portions])
+            used_edges = 0
+            for idx, (line, distance, seconds) in enumerate(out):
+                if seconds is None or not info:
+                    continue
+                blended, used = _ts.blended_seconds(seconds, distance, info.get(int(portions[idx][0])))
+                if used:
+                    out[idx] = (line, distance, blended)
+                    used_edges += 1
+            _TRAFFIC_REAL.set((used_edges, len(out)))
+    except Exception as exc:  # facultatif : l'estimation par profil reste valable
+        print("VIAGO_TRAFFIC_STORE_EXCEPTION =", type(exc).__name__, str(exc)[:200], flush=True)
     return out
 
 
@@ -548,6 +566,7 @@ def _make_viago_route_impl(*, start_longitude: float, start_latitude: float,
         raise ViagoGeometryUnavailable("No unique selected route.")
     kind = selected["kind"]
     _FREE_FLOW_ACC.set(0.0)
+    _TRAFFIC_REAL.set((0, 0))
     segments: list[tuple[list[list[float]], float]] = []
     duration_portions: list[tuple[int, float, float]] = []
     batch_seconds = None
@@ -656,7 +675,7 @@ def _make_viago_route_impl(*, start_longitude: float, start_latitude: float,
             route_result["duration_source"] = "profile_effective_speed"
             try:
                 from .viago_traffic import summarize
-                traffic = summarize(profile, total_seconds, _FREE_FLOW_ACC.get())
+                traffic = summarize(profile, total_seconds, _FREE_FLOW_ACC.get(), real=_TRAFFIC_REAL.get())
                 if traffic:
                     route_result["traffic"] = traffic
             except Exception as exc:  # information facultative : jamais bloquante

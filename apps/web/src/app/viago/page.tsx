@@ -11,6 +11,7 @@ import {
 import type { ViagoPoint } from "@/features/viago/viago-map";
 import "./viago-v3.css";
 import { updateNativeMotionGate } from "./viago-native-motion";
+import { TrafficProbeSampler, readTrafficShare, writeTrafficShare } from "@/features/viago/viago-traffic-probes";
 import { newGpsTelemetry, recordGpsSample, summarizeGpsTelemetry, type GpsTelemetry } from "./viago-gps-telemetry";
 import { initialRoadLock, updateRoadLock, type RoadLockState } from "./viago-road-lock";
 import { getViagoCurrentPosition, watchViagoPosition, viagoGpsSource, type ViagoGpsWatch } from "./viago-native-location";
@@ -317,6 +318,15 @@ export default function ViagoPage() {
   const [tracking, setTracking] = useState(false);
   // G1-P5-P1: explicit audio opt-in; no synthetic speech until the user taps the speaker.
   const [voiceEnabled, setVoiceEnabled] = useState(true);
+  // Trafic : partage anonyme de la vitesse, désactivé par défaut (choix mémorisé sur l'appareil).
+  const [shareTraffic, setShareTraffic] = useState(false);
+  const shareTrafficRef = useRef(false);
+  const probeSampler = useRef<TrafficProbeSampler | null>(null);
+  useEffect(() => { const saved = readTrafficShare(); setShareTraffic(saved); shareTrafficRef.current = saved; }, []);
+  const changeShareTraffic = useCallback((value: boolean) => {
+    setShareTraffic(value); shareTrafficRef.current = value; writeTrafficShare(value);
+    if (!value) probeSampler.current?.discard();
+  }, []);
   const [voiceError, setVoiceError] = useState<string | null>(null);
   // Visible proof of a voice command accepted by Android, not proof of hearing.
   const [lastAutomaticVoice, setLastAutomaticVoice] = useState<{ text: string; at: number; epoch: number; nextIndex: number } | null>(null);
@@ -542,6 +552,7 @@ export default function ViagoPage() {
   }
 
   const stopTracking = useCallback(() => {
+    probeSampler.current?.flush();
     voiceReplayToken.current += 1;
     setVoiceReplayBusy(false);
     setLastReplayVoiceAt(null);
@@ -1662,6 +1673,13 @@ export default function ViagoPage() {
             lastHeading.current = updated;
             setVehicleHeading(updated);
           }
+          if (shareTrafficRef.current && confirmedResult?.status === "on_route" && profile !== "foot") {
+            if (!probeSampler.current) probeSampler.current = new TrafficProbeSampler();
+            probeSampler.current.push({
+              profile, lat, lng, accuracyM: accuracy, speedMps, headingDeg: nextHeading, atMs: now,
+              alongM: confirmedResult.travelledMeters, remainingM: confirmedResult.remainingMeters,
+            });
+          }
           if (!last || now - last.at > 2000) lastHeadingObservation.current = { point: rawPosition, at: now };
         },
         (error) => {
@@ -2213,6 +2231,8 @@ export default function ViagoPage() {
         <ViagoRoutePreview
           profile={profile}
           onProfile={setProfile}
+          shareTraffic={shareTraffic}
+          onShareTraffic={changeShareTraffic}
           candidates={candidates}
           chosen={chosenRoute}
           onChoose={chooseCandidate}
