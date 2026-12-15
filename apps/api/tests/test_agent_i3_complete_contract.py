@@ -185,7 +185,7 @@ class AgentCompleteSerializerTests(
         )
 
 
-    def test_accuracy_over_3m_is_rejected(
+    def test_accuracy_over_5m_is_rejected(
         self,
     ):
         payload = valid_payload()
@@ -194,7 +194,7 @@ class AgentCompleteSerializerTests(
             "measures"
         ][1][
             "accuracy_m"
-        ] = 3.0001
+        ] = 5.0001
 
         serializer = (
             AgentTaskCompleteSerializer(

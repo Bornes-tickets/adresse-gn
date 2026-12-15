@@ -21,6 +21,7 @@ from django.db import (
 )
 
 from entitlements import (
+    INSTALLATION_GPS_MAX_ACCURACY_M,
     installation_requirements_from_order_items,
 )
 
@@ -250,7 +251,7 @@ def _validated_measures(
 
         if (
             accuracy < Decimal("0")
-            or accuracy > Decimal("3.0")
+            or accuracy > Decimal(str(INSTALLATION_GPS_MAX_ACCURACY_M))
         ):
             raise AgentCompletionContractError(
                 (
@@ -864,7 +865,7 @@ def _require_snapshot(
                 )
             )
         )
-        != Decimal("3.0")
+        != Decimal(str(INSTALLATION_GPS_MAX_ACCURACY_M))
     ):
         raise AgentCompletionStateError(
             "Seuil GPS V1 incoherent."
@@ -2006,7 +2007,7 @@ def complete_agent_installation(
                             3,
 
                             'gps_accuracy_max_m',
-                            3.0
+                            5.0
                         )
                     )
                     RETURNING id

@@ -79,7 +79,7 @@ class InstallationRequirementResolverTests(
 
         self.assertEqual(
             requirements["gps_max_accuracy_m"],
-            3.0,
+            5.0,
         )
 
         self.assertTrue(
@@ -251,5 +251,5 @@ class CheckoutInstallationSnapshotSourceTests(
 
         self.assertEqual(
             INSTALLATION_GPS_MAX_ACCURACY_M,
-            3.0,
+            5.0,
         )

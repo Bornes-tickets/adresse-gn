@@ -97,7 +97,7 @@ class AgentCompletionPureContractTests(
         )
 
 
-    def test_accuracy_over_3m_fails_closed(
+    def test_accuracy_over_5m_fails_closed(
         self,
     ):
         with self.assertRaises(
@@ -114,7 +114,7 @@ class AgentCompletionPureContractTests(
                     measure(
                         lat="9.2",
                         lng="-13.2",
-                        accuracy="3.0001",
+                        accuracy="5.0001",
                         second=2,
                     ),
                     measure(

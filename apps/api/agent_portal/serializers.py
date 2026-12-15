@@ -8,7 +8,7 @@ from rest_framework import serializers
 
 
 AGENT_GPS_MEASURE_COUNT = 3
-AGENT_GPS_MAX_ACCURACY_M = 3.0
+AGENT_GPS_MAX_ACCURACY_M = 5.0
 
 INSTALLATION_PHOTO_MAX_BYTES = (
     500 * 1024

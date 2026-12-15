@@ -66,7 +66,7 @@ export type AgentTask = {
     fulfillment_kind: "physical_installation";
     capabilities: string[];
     gps_measure_count: 3;
-    gps_max_accuracy_m: 3.0;
+    gps_max_accuracy_m: 5.0;
     photo_required: boolean;
     consent_required: boolean;
     category_required: boolean;

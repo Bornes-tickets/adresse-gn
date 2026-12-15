@@ -60,7 +60,7 @@ import { agentScope } from "@/features/backoffice/establishment-api";
 
 
 const GPS_MAX_ACCURACY_M =
-  3.0;
+  5.0;
 
 const GPS_MEASURE_COUNT =
   3;
@@ -1217,7 +1217,7 @@ export function AgentInstallPage() {
           throw new Error(
             `Précision insuffisante : ±${position.coords.accuracy.toFixed(
               1,
-            )} m. Chaque mesure doit être ≤ 3,0 m.`,
+            )} m. Chaque mesure doit être ≤ 5,0 m.`,
           );
         }
 
@@ -1575,7 +1575,7 @@ export function AgentInstallPage() {
       )
     ) {
       setSubmitError(
-        "Une des mesures GPS dépasse 3,0 m.",
+        "Une des mesures GPS dépasse 5,0 m.",
       );
 
       return;

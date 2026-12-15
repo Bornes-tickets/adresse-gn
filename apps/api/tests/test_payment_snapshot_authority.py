@@ -153,7 +153,7 @@ class PaymentSnapshotAuthorityTests(
             requirements[
                 "gps_max_accuracy_m"
             ],
-            3.0,
+            5.0,
         )
 
 
