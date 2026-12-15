@@ -68,7 +68,27 @@ type RouteResult = {
   maneuvers?: unknown;
   surface?: unknown;
   start_snap_distance_m?: number;
+  traffic?: unknown;
 };
+
+// Trafic estime par profil horaire (phase 1) : jamais affiche sans donnees valides.
+type ViagoTraffic = { level: "fluide" | "dense" | "tres_dense"; delayS: number; saveMin: number | null; departAt: string | null };
+function verifiedTraffic(value: unknown): ViagoTraffic | null {
+  if (!value || typeof value !== "object") return null;
+  const v = value as Record<string, unknown>;
+  if (v.level !== "fluide" && v.level !== "dense" && v.level !== "tres_dense") return null;
+  const delayS = typeof v.delay_s === "number" && Number.isFinite(v.delay_s) && v.delay_s >= 0 ? v.delay_s : 0;
+  const tip = v.best_departure && typeof v.best_departure === "object" ? (v.best_departure as Record<string, unknown>) : null;
+  const saveMin = tip && typeof tip.saves_min === "number" && Number.isFinite(tip.saves_min) ? tip.saves_min : null;
+  const departAt = tip && typeof tip.depart_at === "string" && /^\d{2}:\d{2}$/.test(tip.depart_at) ? tip.depart_at : null;
+  return { level: v.level, delayS, saveMin, departAt };
+}
+function trafficNotice(t: ViagoTraffic | null): string | null {
+  if (!t || t.level === "fluide") return null;
+  const delayMin = Math.round(t.delayS / 60);
+  const head = `${t.level === "tres_dense" ? "🔴 Trafic très dense" : "🟠 Trafic dense"}${delayMin >= 1 ? ` · +${delayMin} min` : ""}`;
+  return t.saveMin && t.departAt ? `${head} — partir à ${t.departAt} fait gagner ${t.saveMin} min` : head;
+}
 
 // P6-C6: certified, explicit backend instructions only. Never derive turns from polyline curvature.
 type ViagoManeuverKind = "turn" | "continue" | "depart" | "arrive" | "roundabout";
@@ -254,6 +274,7 @@ export default function ViagoPage() {
   const altGeneration = useRef(0);
   const chosenRouteRef = useRef(0);
   const [duration, setDuration] = useState<number | null>(null);
+  const [routeTraffic, setRouteTraffic] = useState<ViagoTraffic | null>(null);
   const [arrivalAt, setArrivalAt] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -616,6 +637,7 @@ export default function ViagoPage() {
     setChosenRoute(0);
     setAltBusy(false);
     setDuration(null);
+    setRouteTraffic(null);
     setArrivalAt(null);
     stopTracking();
   }, [stopTracking]);
@@ -1050,6 +1072,7 @@ export default function ViagoPage() {
     setChosenRoute(0);
     setAltBusy(false);
     setDuration(null);
+    setRouteTraffic(null);
     setArrivalAt(null);
     stopTracking();
     setMessage("Calcul automatique de l’itinéraire…");
@@ -1152,6 +1175,7 @@ export default function ViagoPage() {
           : null;
 
       setDuration(nextDuration);
+      setRouteTraffic(verifiedTraffic(data.traffic));
       setArrivalAt(
         nextDuration !== null
           ? Date.now() + nextDuration * 1000
@@ -1272,6 +1296,7 @@ export default function ViagoPage() {
       setSurface(verifiedSurface(data.surface));
       setDistance(newDistance);
       setDuration(newDuration);
+      setRouteTraffic(verifiedTraffic(data.traffic));
       setArrivalAt(newDuration !== null ? Date.now() + newDuration * 1000 : null);
       noteReroute(true);
       // Recalculs rapproches = le nouveau trajet ne nous rattrape pas : on espace les essais
@@ -1987,7 +2012,7 @@ export default function ViagoPage() {
           offRoute={offRouteUi}
           joinGapM={joinGapM}
           showRecenter={!follow}
-          roadNotice={alertNotice ?? (trafficDelayS >= 120 ? `🚦 +${Math.round(trafficDelayS / 60)} min : ralentissements signalés sur le trajet` : null) ?? roadNotice}
+          roadNotice={alertNotice ?? (trafficDelayS >= 120 ? `🚦 +${Math.round(trafficDelayS / 60)} min : ralentissements signalés sur le trajet` : null) ?? trafficNotice(routeTraffic) ?? roadNotice}
           onReport={() => setReporting(true)}
           remaining={confirmedRemainingM !== null ? prettyDistance(confirmedRemainingM) : prettyDistance(distance)}
           remainingLabel={tripEstimate.source === "live" ? "Distance restante" : tripEstimate.source === "last_confirmed" ? "Restante · dernier GPS" : "Distance initiale"}

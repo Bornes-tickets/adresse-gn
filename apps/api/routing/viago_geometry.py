@@ -136,23 +136,16 @@ def _effective_speed(profile, speed_kmh, car_speed_kmh):
     return _road_boost(speed) if profile in ("car", "motorcycle") else speed
 
 
-# Heures de pointe (UTC = heure de Conakry) : duree majoree, ESTIMATION. VIAGO_RUSH_HOUR=0 coupe.
-RUSH_HOURS = ((7.0, 10.0), (16.5, 20.0))
+# Heures de pointe (UTC = heure de Conakry) : duree majoree, ESTIMATION par profil horaire (voir viago_traffic.py).
+# VIAGO_RUSH_HOUR=0 ou VIAGO_TRAFFIC=0 coupe ; VIAGO_TRAFFIC_INTENSITY regle l'amplitude.
 RUSH_FACTOR = {"car": 1.35, "motorcycle": 1.15}
+# Somme des durees « sans trafic » de la route calculee (pour afficher le retard estime).
+_FREE_FLOW_ACC = contextvars.ContextVar("viago_free_flow_s", default=0.0)
 
 
 def _rush_factor(profile, speed_kmh, now=None) -> float:
-    import os
-    from datetime import datetime, timezone
-    if os.environ.get("VIAGO_RUSH_HOUR", "1").strip() in ("0", "false", "off"):
-        return 1.0
-    if speed_kmh is None or not math.isfinite(speed_kmh) or speed_kmh > 70.0:
-        return 1.0
-    moment = now or datetime.now(timezone.utc)
-    hour = moment.hour + moment.minute / 60.0
-    if any(a <= hour < b for a, b in RUSH_HOURS):
-        return RUSH_FACTOR.get(profile, 1.0)
-    return 1.0
+    from .viago_traffic import traffic_factor
+    return traffic_factor(profile, speed_kmh, now)
 
 
 def _urban_factor(profile, speed_kmh) -> float:
@@ -215,7 +208,10 @@ def _seconds_for_state(*, state_id: int, profile: str,
     if length_m < 0 or speed_kmh <= 0:
         return None
 
-    seconds = length_m * 3.6 / speed_kmh * _urban_factor(profile, speed_kmh) * _rush_factor(profile, speed_kmh)
+    free_flow = length_m * 3.6 / speed_kmh * _urban_factor(profile, speed_kmh)
+    seconds = free_flow * _rush_factor(profile, speed_kmh)
+    if math.isfinite(free_flow):
+        _FREE_FLOW_ACC.set(_FREE_FLOW_ACC.get() + free_flow)
 
     return seconds if math.isfinite(seconds) and seconds >= 0 else None
 
@@ -277,6 +273,7 @@ def _lines_for_portions(*, portions, profile: str,
         rows = cursor.fetchall()
     by_ord = {int(r[0]): r for r in rows}
     out = []
+    free_total = 0.0
     for index in range(1, len(portions) + 1):
         row = by_ord.get(index)
         if row is None:
@@ -304,11 +301,15 @@ def _lines_for_portions(*, portions, profile: str,
             car_kmh = None if row[4] is None else float(row[4])
             speed = _effective_speed(profile, speed, car_kmh)
             if speed is not None and speed > 0 and math.isfinite(speed):
-                value = distance * 3.6 / speed * _urban_factor(profile, speed) * _rush_factor(profile, speed)
+                free_flow = distance * 3.6 / speed * _urban_factor(profile, speed)
+                value = free_flow * _rush_factor(profile, speed)
                 seconds = value if math.isfinite(value) and value >= 0 else None
+                if seconds is not None:
+                    free_total += free_flow
         except (TypeError, ValueError, OverflowError):
             seconds = None
         out.append((line, distance, seconds))
+    _FREE_FLOW_ACC.set(free_total)
     return out
 
 
@@ -546,6 +547,7 @@ def _make_viago_route_impl(*, start_longitude: float, start_latitude: float,
     if not selected:
         raise ViagoGeometryUnavailable("No unique selected route.")
     kind = selected["kind"]
+    _FREE_FLOW_ACC.set(0.0)
     segments: list[tuple[list[list[float]], float]] = []
     duration_portions: list[tuple[int, float, float]] = []
     batch_seconds = None
@@ -652,6 +654,13 @@ def _make_viago_route_impl(*, start_longitude: float, start_latitude: float,
         if math.isfinite(total_seconds) and total_seconds >= 0:
             route_result["duration_s"] = round(total_seconds, 1)
             route_result["duration_source"] = "profile_effective_speed"
+            try:
+                from .viago_traffic import summarize
+                traffic = summarize(profile, total_seconds, _FREE_FLOW_ACC.get())
+                if traffic:
+                    route_result["traffic"] = traffic
+            except Exception as exc:  # information facultative : jamais bloquante
+                print("VIAGO_TRAFFIC_EXCEPTION =", type(exc).__name__, str(exc)[:200], flush=True)
 
     # Revetement : information facultative (desactivee par defaut cote interface).
     try:
