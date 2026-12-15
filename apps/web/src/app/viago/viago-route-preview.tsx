@@ -18,8 +18,6 @@ type Props = {
   arrivalLabel: string | null;
   onClose: () => void;
   onStart: () => void;
-  shareTraffic: boolean;
-  onShareTraffic: (value: boolean) => void;
 };
 
 const MODES: { id: Profile; label: string; Icon: typeof CarFront }[] = [
@@ -77,12 +75,6 @@ export default function ViagoRoutePreview(p: Props) {
           </div>
         )}
 
-        {p.profile !== "foot" && (
-          <label className="mt-3 flex items-start gap-2 rounded-xl bg-white/10 px-3 py-2 text-[12px] leading-snug text-sky-50">
-            <input type="checkbox" checked={p.shareTraffic} onChange={(e) => p.onShareTraffic(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-[#12b886]" />
-            <span>Aider à prévenir les bouchons : partager ma vitesse, <strong>anonymement</strong>, pendant la navigation. Ni trajet, ni identité ; jamais près de mon départ ni de mon arrivée.</span>
-          </label>
-        )}
         <button type="button" onClick={p.onStart}
           className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-[#12b886] py-3 text-[15px] font-bold text-white shadow-md">
           Démarrer

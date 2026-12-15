@@ -11,7 +11,8 @@ import {
 import type { ViagoPoint } from "@/features/viago/viago-map";
 import "./viago-v3.css";
 import { updateNativeMotionGate } from "./viago-native-motion";
-import { TrafficProbeSampler, readTrafficShare, writeTrafficShare } from "@/features/viago/viago-traffic-probes";
+import { TrafficProbeSampler, readTrafficTerms, writeTrafficTerms } from "@/features/viago/viago-traffic-probes";
+import ViagoWelcomeGate from "./viago-welcome-gate";
 import { newGpsTelemetry, recordGpsSample, summarizeGpsTelemetry, type GpsTelemetry } from "./viago-gps-telemetry";
 import { initialRoadLock, updateRoadLock, type RoadLockState } from "./viago-road-lock";
 import { getViagoCurrentPosition, watchViagoPosition, viagoGpsSource, type ViagoGpsWatch } from "./viago-native-location";
@@ -318,14 +319,14 @@ export default function ViagoPage() {
   const [tracking, setTracking] = useState(false);
   // G1-P5-P1: explicit audio opt-in; no synthetic speech until the user taps the speaker.
   const [voiceEnabled, setVoiceEnabled] = useState(true);
-  // Trafic : partage anonyme de la vitesse, désactivé par défaut (choix mémorisé sur l'appareil).
-  const [shareTraffic, setShareTraffic] = useState(false);
+  // Trafic : la contribution anonyme (vitesse par tronçon) est une condition d'utilisation, acceptée à la
+  // première ouverture (plus tard : à l'inscription). null = lecture en cours.
+  const [termsAccepted, setTermsAccepted] = useState<boolean | null>(null);
   const shareTrafficRef = useRef(false);
   const probeSampler = useRef<TrafficProbeSampler | null>(null);
-  useEffect(() => { const saved = readTrafficShare(); setShareTraffic(saved); shareTrafficRef.current = saved; }, []);
-  const changeShareTraffic = useCallback((value: boolean) => {
-    setShareTraffic(value); shareTrafficRef.current = value; writeTrafficShare(value);
-    if (!value) probeSampler.current?.discard();
+  useEffect(() => { const saved = readTrafficTerms(); setTermsAccepted(saved); shareTrafficRef.current = saved; }, []);
+  const acceptTerms = useCallback(() => {
+    writeTrafficTerms(true); shareTrafficRef.current = true; setTermsAccepted(true);
   }, []);
   const [voiceError, setVoiceError] = useState<string | null>(null);
   // Visible proof of a voice command accepted by Android, not proof of hearing.
@@ -1987,6 +1988,7 @@ export default function ViagoPage() {
 
   return (
     <main className={`${tracking ? "viago-c3-driving" : ""} relative isolate h-dvh min-h-[570px] w-full overflow-hidden bg-[#e6f4f1] text-slate-900`} aria-label="Navigation Viago">
+      {termsAccepted === false && <ViagoWelcomeGate onAccept={acceptTerms} />}
       {/* Bandes pleines sous la barre d'etat et sous les boutons Android : jamais de carte derriere l'heure/reseau ni les boutons. */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-[900] bg-[#0a3d5c]" style={{ height: "env(safe-area-inset-top, 0px)" }} />
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-[900] bg-[#0a3d5c]" style={{ height: "env(safe-area-inset-bottom, 0px)" }} />
@@ -2231,8 +2233,6 @@ export default function ViagoPage() {
         <ViagoRoutePreview
           profile={profile}
           onProfile={setProfile}
-          shareTraffic={shareTraffic}
-          onShareTraffic={changeShareTraffic}
           candidates={candidates}
           chosen={chosenRoute}
           onChoose={chooseCandidate}

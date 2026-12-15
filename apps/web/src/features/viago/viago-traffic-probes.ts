@@ -1,24 +1,25 @@
 /**
- * Mesures de vitesse anonymes pour le trafic Viago (opt-in, désactivé par défaut).
+ * Mesures de vitesse anonymes pour le trafic Viago (condition d'utilisation, acceptée à la première ouverture).
  *
  * Ce qui part : quelques points {lng, lat, km/h, cap} pris sur la route, SANS identifiant, SANS horodatage, ordre
  * mélangé. Ce qui ne part jamais : le départ, l'arrivée, l'itinéraire, un identifiant d'appareil.
  * Les 300 premiers et derniers mètres du trajet ne sont jamais mesurés (domicile, lieu de travail).
  */
-export const TRAFFIC_SHARE_KEY = "viago-traffic-share";
+export const TRAFFIC_TERMS_KEY = "viago-terms-traffic-v1";
 
-export function readTrafficShare(): boolean {
+/** L'utilisateur a-t-il accepté la contribution anonyme au trafic (condition d'utilisation de Viago) ? */
+export function readTrafficTerms(): boolean {
   try {
-    return typeof window !== "undefined" && window.localStorage.getItem(TRAFFIC_SHARE_KEY) === "1";
+    return typeof window !== "undefined" && window.localStorage.getItem(TRAFFIC_TERMS_KEY) === "1";
   } catch {
     return false;
   }
 }
 
-export function writeTrafficShare(value: boolean): void {
+export function writeTrafficTerms(value: boolean): void {
   try {
-    if (value) window.localStorage.setItem(TRAFFIC_SHARE_KEY, "1");
-    else window.localStorage.removeItem(TRAFFIC_SHARE_KEY);
+    if (value) window.localStorage.setItem(TRAFFIC_TERMS_KEY, "1");
+    else window.localStorage.removeItem(TRAFFIC_TERMS_KEY);
   } catch {
     /* stockage indisponible : le choix vaut pour la session seulement */
   }
