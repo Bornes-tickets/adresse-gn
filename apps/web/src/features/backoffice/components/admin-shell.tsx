@@ -78,6 +78,7 @@ const ADMIN_NAV:
     {
       label: "Gestion",
       items: [
+        { href: "/admin/parcours", label: "Parcours des balises" },
         { href: "/admin/balises", label: "Balises" },
         { href: "/admin/adresses", label: "Adresses" },
         { href: "/admin/agents", label: "Agents" },
