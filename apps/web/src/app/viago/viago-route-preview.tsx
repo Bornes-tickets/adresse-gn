@@ -27,7 +27,14 @@ const MODES: { id: Profile; label: string; Icon: typeof CarFront }[] = [
 ];
 
 export default function ViagoRoutePreview(p: Props) {
-  const fastest = p.candidates[0]?.duration ?? null;
+  // Le plus rapide = plus courte durée (qui tient compte du trafic), pas forcément le premier de la liste.
+  let fastestIdx = 0;
+  p.candidates.forEach((c, i) => {
+    const best = p.candidates[fastestIdx]?.duration ?? null;
+    if (c.duration !== null && (best === null || c.duration < best)) fastestIdx = i;
+  });
+  const fastest = p.candidates[fastestIdx]?.duration ?? null;
+  const fastestDelay = p.candidates[fastestIdx]?.trafficDelayS ?? null;
   return (
     <>
       <section className="pointer-events-auto absolute inset-x-0 bottom-0 z-[520] mx-auto max-w-[560px] rounded-t-[28px] bg-gradient-to-b from-[#0b5d8f] to-[#0a6f7e] px-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] pt-2 shadow-[0_-6px_28px_rgba(10,30,50,0.22)]" aria-label="Itinéraire proposé">
@@ -54,7 +61,7 @@ export default function ViagoRoutePreview(p: Props) {
             {p.durationS !== null ? formatMinutes(p.durationS) : "--"} <span className="text-lg font-normal text-sky-50">({p.distanceLabel})</span>
           </p>
           <p className="mt-0.5 text-[13px] text-sky-100">
-            {p.chosen === 0 ? "Itinéraire le plus rapide" : "Autre itinéraire"}{p.arrivalLabel ? ` · arrivée ${p.arrivalLabel}` : ""} · estimation hors trafic en direct
+            {p.chosen === fastestIdx ? "Itinéraire le plus rapide" : "Autre itinéraire"}{p.arrivalLabel ? ` · arrivée ${p.arrivalLabel}` : ""} · trafic estimé selon l’heure
           </p>
         </div>
 
@@ -63,11 +70,12 @@ export default function ViagoRoutePreview(p: Props) {
             {p.candidates.map((c, i) => {
               const selected = i === p.chosen;
               const gap = c.duration !== null && fastest !== null ? Math.round((c.duration - fastest) / 60) : null;
+              const lessTraffic = i !== fastestIdx && c.trafficDelayS != null && fastestDelay !== null && c.trafficDelayS + 120 <= fastestDelay;
               return (
                 <button key={i} type="button" role="radio" aria-checked={selected} onClick={() => p.onChoose(i)}
                   className={`shrink-0 rounded-xl border px-3 py-1.5 text-left ${selected ? "border-[#8cf5c4] bg-white/20" : "border-white/25 bg-white/10"}`}>
                   <span className="block text-sm font-bold text-white">{c.duration !== null ? formatMinutes(c.duration) : "--"}</span>
-                  <span className="block text-[11px] text-sky-100">{i === 0 ? "Le plus rapide" : gap !== null && gap > 0 ? `+${gap} min` : "Alternative"}</span>
+                  <span className="block text-[11px] text-sky-100">{i === fastestIdx ? "Le plus rapide" : gap !== null && gap > 0 ? `+${gap} min${lessTraffic ? " · moins de trafic" : ""}` : "Alternative"}</span>
                 </button>
               );
             })}

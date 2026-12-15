@@ -6,6 +6,8 @@ export type RouteCandidate = {
   distance: number;
   duration: number | null;
   maneuvers: unknown[];
+  /** Retard dû au trafic estimé/mesuré (secondes), si le serveur l'a fourni. */
+  trafficDelayS?: number | null;
 };
 
 function haversine(a: ViagoPoint, b: ViagoPoint): number {

@@ -153,6 +153,45 @@ def lookup(states, now: float | None = None, path: str | None = None) -> dict[in
     return out
 
 
+def snapshot(now: float | None = None, path: str | None = None, limit: int = 20000) -> dict[int, dict]:
+    """Tous les troncons ayant assez de mesures MAINTENANT (typique de l'heure et/ou direct), pour la carte."""
+    path = path or db_path()
+    if not path or not os.path.exists(path):
+        return {}
+    now = time.time() if now is None else now
+    how = hour_of_week(datetime.fromtimestamp(now, timezone.utc))
+    hows = sorted({(how - 1) % 168, how, (how + 1) % 168})
+    first_bucket = int((now - LIVE_WINDOW_S) // BUCKET_S)
+    try:
+        conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=1.0)
+    except sqlite3.Error:
+        return {}
+    try:
+        states = {r[0] for r in conn.execute(
+            f"SELECT DISTINCT state FROM typical WHERE how IN ({','.join('?' * len(hows))}) AND n >= ? LIMIT ?",
+            [*hows, MIN_TYPICAL_N, limit])}
+        states |= {r[0] for r in conn.execute(
+            "SELECT state FROM live WHERE bucket >= ? GROUP BY state HAVING SUM(n) >= ? LIMIT ?",
+            (first_bucket, MIN_LIVE_N, limit))}
+    except sqlite3.Error:
+        return {}
+    finally:
+        conn.close()
+    found = lookup(sorted(states)[:limit], now=now, path=path)
+    usable = {}
+    for state, info in found.items():
+        typical = info.get("typical")
+        live = info.get("live")
+        keep = {}
+        if typical and typical[0] >= MIN_TYPICAL_N:
+            keep["typical"] = typical
+        if live and live[0] >= MIN_LIVE_N:
+            keep["live"] = live
+        if keep:
+            usable[state] = keep
+    return usable
+
+
 def blended_seconds(prior_s: float, length_m: float, info: dict | None) -> tuple[float, bool]:
     """Fusionne la duree estimee (profil) avec les mesures reelles. Renvoie (secondes, mesures_utilisees)."""
     if not info or length_m <= 0 or prior_s <= 0:

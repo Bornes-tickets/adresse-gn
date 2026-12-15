@@ -14,6 +14,8 @@ type Props = {
   end: ViagoPoint | null;
   route: ViagoPoint[] | null;
   surfaceLines?: GeoJSON.FeatureCollection;
+  /** Tronçons dont la vitesse est mesurée : level 0 fluide, 1 dense, 2 très dense. */
+  trafficLines?: GeoJSON.FeatureCollection;
   altLines?: GeoJSON.FeatureCollection;
   stopPoints?: ViagoPoint[];
   alertFeatures?: GeoJSON.FeatureCollection;
@@ -449,6 +451,11 @@ export default function ViagoMapLibre(props: Props) {
       const routeWidth = (extra: number): maplibregl.ExpressionSpecification => ["interpolate", ["linear"], ["zoom"],
         11, 2 + extra, 14, 6 + extra, 16, 12 + extra, 17, 18 + extra, 18, 26 + extra, 19, 38 + extra, 20, 52 + extra];
       const routeLayout = { "line-cap": "round", "line-join": "round" } as const;
+      // Trafic mesuré : sous la route, au-dessus des rues. Vide tant qu'il n'y a pas de mesures.
+      map.addSource("viago-traffic", { type: "geojson", data: lineFeature(null) });
+      map.addLayer({ id: "viago-traffic-lines", type: "line", source: "viago-traffic", layout: routeLayout,
+        paint: { "line-color": ["match", ["get", "level"], 2, "#dc2626", 1, "#f59e0b", "#16a34a"],
+          "line-width": routeWidth(-1), "line-opacity": 0.85 } }, firstSymbolId);
       // Style Waze : bleu vif, contour blanc, halo lumineux qui detache la route des rues.
       map.addLayer({ id: "viago-route-glow", type: "line", source: "viago-route", layout: routeLayout,
         paint: { "line-color": "#1e88ff", "line-width": routeWidth(16), "line-opacity": 0.30, "line-blur": 6 } }, firstSymbolId);
@@ -594,6 +601,12 @@ export default function ViagoMapLibre(props: Props) {
     if (!map || !loaded) return;
     (map.getSource("viago-route-surface") as GeoJSONSource | undefined)?.setData(props.surfaceLines ?? lineFeature(null));
   }, [loaded, props.surfaceLines]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !loaded) return;
+    (map.getSource("viago-traffic") as GeoJSONSource | undefined)?.setData(props.trafficLines ?? lineFeature(null));
+  }, [loaded, props.trafficLines]);
 
   useEffect(() => {
     const map = mapRef.current;

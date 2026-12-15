@@ -85,6 +85,7 @@ function verifiedTraffic(value: unknown): ViagoTraffic | null {
   const departAt = tip && typeof tip.depart_at === "string" && /^\d{2}:\d{2}$/.test(tip.depart_at) ? tip.depart_at : null;
   return { level: v.level, delayS, saveMin, departAt };
 }
+type FasterOffer = { candidate: RouteCandidate; gainS: number };
 function trafficNotice(t: ViagoTraffic | null): string | null {
   if (!t || t.level === "fluide") return null;
   const delayMin = Math.round(t.delayS / 60);
@@ -1051,7 +1052,7 @@ export default function ViagoPage() {
           const distanceM = typeof alt.distance_m === "number" && Number.isFinite(alt.distance_m) && alt.distance_m >= 0 ? alt.distance_m : null;
           const durationS = typeof alt.duration_s === "number" && Number.isFinite(alt.duration_s) && alt.duration_s >= 0 &&
             alt.duration_source === "profile_effective_speed" ? alt.duration_s : null;
-          if (line && maneuvers.length > 0 && distanceM !== null) parsed.push({ line, distance: distanceM, duration: durationS, maneuvers });
+          if (line && maneuvers.length > 0 && distanceM !== null) parsed.push({ line, distance: distanceM, duration: durationS, maneuvers, trafficDelayS: verifiedTraffic(alt.traffic)?.delayS ?? null });
         }
         if (parsed.length > 0) setCandidates([main, ...parsed]);   // ordre stable : le choix de l'utilisateur reste valide
         if (parsed.length < wanted) return;   // pas d'autre alternative utile
@@ -1195,7 +1196,7 @@ export default function ViagoPage() {
       );
       setMessage(null);
       if (typeof data.distance_m === "number" && Number.isFinite(data.distance_m)) {
-        const mainCandidate: RouteCandidate = { line, distance: data.distance_m, duration: nextDuration, maneuvers: verifiedManeuvers(data.maneuvers) };
+        const mainCandidate: RouteCandidate = { line, distance: data.distance_m, duration: nextDuration, maneuvers: verifiedManeuvers(data.maneuvers), trafficDelayS: verifiedTraffic(data.traffic)?.delayS ?? null };
         setCandidates([mainCandidate]);
         setChosenRoute(0);
         chosenRouteRef.current = 0;
@@ -1935,6 +1936,116 @@ export default function ViagoPage() {
   }, [route, alerts, profile, trafficAlongM]);
   const displayedDurationS = tripEstimate.durationS !== null ? tripEstimate.durationS + trafficDelayS : null;
   const displayedArrivalAt = tripEstimate.arrivalAtMs !== null ? tripEstimate.arrivalAtMs + trafficDelayS * 1000 : null;
+  // Itinéraire plus rapide en navigation : vérifié en arrière-plan, seulement si le trafic est dense,
+  // et proposé (jamais imposé) si le gain atteint 3 min et 10 % du temps restant.
+  const [fasterOffer, setFasterOffer] = useState<FasterOffer | null>(null);
+  const fasterCtx = useRef<{ pos: ViagoPoint | null; remainingM: number | null; remainingS: number | null; offRoute: boolean; level: string | null }>(
+    { pos: null, remainingM: null, remainingS: null, offRoute: false, level: null });
+  const fasterSnoozeUntil = useRef(0);
+  const fasterBusy = useRef(false);
+  useEffect(() => {
+    fasterCtx.current = {
+      pos: livePosition, remainingM: tripEstimate.remainingMeters, remainingS: tripEstimate.durationS,
+      offRoute: offRouteUi, level: routeTraffic?.level ?? null,
+    };
+  });
+  useEffect(() => {
+    if (!tracking) setFasterOffer(null);
+  }, [tracking]);
+  useEffect(() => {
+    if (!tracking || profile === "foot" || !end) return;
+    let cancelled = false;
+    const check = async () => {
+      const ctx = fasterCtx.current;
+      if (cancelled || fasterBusy.current || Date.now() < fasterSnoozeUntil.current) return;
+      if (!ctx.pos || ctx.offRoute || rerouteRequest.current || ctx.level === null || ctx.level === "fluide") return;
+      if (ctx.remainingM === null || ctx.remainingM < 3000 || ctx.remainingS === null || ctx.remainingS <= 0) return;
+      fasterBusy.current = true;
+      try {
+        // Une alternative à la fois (comme à l'aperçu) : chaque appel reste sous le délai du serveur.
+        let data: (RouteResult & { alternatives?: unknown }) | null = null;
+        let mainResult: RouteResult | null = null;   // le principal n'est renvoyé en entier qu'au premier appel (ensuite en cache)
+        for (const wanted of [1, 2]) {
+          const response = await fetch("/viago-mobile/api/route", {
+            method: "POST", cache: "no-store", signal: AbortSignal.timeout(50000),
+            headers: { "Content-Type": "application/json", Accept: "application/json" },
+            body: JSON.stringify({
+              profile, start_latitude: ctx.pos.lat, start_longitude: ctx.pos.lng,
+              end_latitude: end.lat, end_longitude: end.lng, alternatives: wanted,
+            }),
+          });
+          if (!response.ok || cancelled) break;
+          const next = await response.json() as RouteResult & { alternatives?: unknown };
+          data = next;
+          if (mainResult === null) mainResult = next;
+          if (!Array.isArray(next.alternatives) || next.alternatives.length < wanted) break;
+        }
+        if (!data || cancelled) return;
+        const options: RouteResult[] = [mainResult ?? data, ...(Array.isArray(data.alternatives) ? (data.alternatives.slice(0, 2) as RouteResult[]) : [])];
+        const needed = Math.max(180, ctx.remainingS * 0.1);
+        let best: FasterOffer | null = null;
+        for (const option of options) {
+          const line = validLine(option, profile);
+          const maneuvers = verifiedManeuvers(option.maneuvers);
+          const distanceM = typeof option.distance_m === "number" && Number.isFinite(option.distance_m) && option.distance_m >= 0 ? option.distance_m : null;
+          const durationS = typeof option.duration_s === "number" && Number.isFinite(option.duration_s) && option.duration_s > 0 &&
+            option.duration_source === "profile_effective_speed" ? option.duration_s : null;
+          if (!line || maneuvers.length === 0 || distanceM === null || durationS === null) continue;
+          const gainS = ctx.remainingS - durationS;
+          if (gainS >= needed && (!best || gainS > best.gainS)) {
+            best = { gainS, candidate: { line, distance: distanceM, duration: durationS, maneuvers, trafficDelayS: verifiedTraffic(option.traffic)?.delayS ?? null } };
+          }
+        }
+        if (best && !cancelled) {
+          setFasterOffer(best);
+          if (voiceEnabled) void speakViagoFrench("Un itinéraire plus rapide est disponible.").catch(() => {});
+        }
+      } catch {
+        /* vérification facultative : l'itinéraire en cours reste valable */
+      } finally {
+        fasterBusy.current = false;
+      }
+    };
+    const first = setTimeout(() => void check(), 150000);
+    const timer = setInterval(() => void check(), 240000);
+    return () => { cancelled = true; clearTimeout(first); clearInterval(timer); };
+  }, [tracking, profile, end, voiceEnabled]);
+  // L'offre disparaît seule après 40 s ; « Garder » la repousse de 10 min.
+  useEffect(() => {
+    if (!fasterOffer) return;
+    const id = setTimeout(() => { fasterSnoozeUntil.current = Date.now() + 600000; setFasterOffer(null); }, 40000);
+    return () => clearTimeout(id);
+  }, [fasterOffer]);
+  const applyFasterOffer = () => {
+    const offer = fasterOffer;
+    if (!offer) return;
+    setFasterOffer(null);
+    fasterSnoozeUntil.current = Date.now() + 600000;
+    const c = offer.candidate;
+    // Même remise à zéro du suivi que lors d'un recalcul : la géométrie change, pas le départ/l'arrivée du planificateur.
+    routeForGps.current = c.line;
+    joinSince.current = null;
+    previousRouteMatch.current = null;
+    recentRouteObservations.current = [];
+    roadLock.current = initialRoadLock();
+    pedestrianGate.current = freshPedestrianGate();
+    setPedestrianGpsPosition(null);
+    visualGpsFix.current = null;
+    setLastConfirmedGuidance(null);
+    setRouteProgress(null);
+    setRoute(c.line);
+    setManeuvers(c.maneuvers as ViagoManeuver[]);
+    setSurface(null);
+    setDistance(c.distance);
+    setDuration(c.duration);
+    setArrivalAt(c.duration !== null ? Date.now() + c.duration * 1000 : null);
+    setMessage("Itinéraire plus rapide adopté. Guidage GPS poursuivi.");
+    if (voiceEnabled) setTimeout(() => { void speakViagoFrench("Nouvel itinéraire.").catch(() => {}); }, 400);
+  };
+  const keepCurrentRoute = () => {
+    fasterSnoozeUntil.current = Date.now() + 600000;
+    setFasterOffer(null);
+  };
   const chooseCandidate = (index: number) => {
     const c = candidates[index];
     if (!c || tracking) return;
@@ -1983,19 +2094,56 @@ export default function ViagoPage() {
   }, [tracking, voiceEnabled, nextAlert]);
   const altLines = useMemo(() => (tracking ? undefined : alternativeFeatures(candidates, chosenRoute)), [tracking, candidates, chosenRoute]);
   const surfaceLines = useMemo(() => surfaceSectionLines(route, surface, distance), [route, surface, distance]);
+  // Trafic mesuré autour du trajet (aperçu et navigation). Reste vide tant qu'il n'y a pas assez de mesures.
+  const [trafficGeo, setTrafficGeo] = useState<GeoJSON.FeatureCollection | undefined>(undefined);
+  useEffect(() => {
+    if (!route || route.length < 2 || profile === "foot") { setTrafficGeo(undefined); return; }
+    let cancelled = false;
+    const load = async () => {
+      const c = fasterCtx.current;
+      let w: number, e: number, s: number, n: number;
+      if (tracking && c.pos) { w = c.pos.lng - 0.08; e = c.pos.lng + 0.08; s = c.pos.lat - 0.08; n = c.pos.lat + 0.08; }
+      else {
+        const lngs = route.map((p) => p.lng), lats = route.map((p) => p.lat);
+        w = Math.min(...lngs) - 0.01; e = Math.max(...lngs) + 0.01; s = Math.min(...lats) - 0.01; n = Math.max(...lats) + 0.01;
+      }
+      if (e - w > 0.5 || n - s > 0.5) return;   // trajet trop long : pas de couche (limite du serveur)
+      const q = [w, s, e, n].map((v) => v.toFixed(3));
+      try {
+        const r = await fetch(`/viago-mobile/api/traffic-map?w=${q[0]}&s=${q[1]}&e=${q[2]}&n=${q[3]}`, { cache: "no-store", signal: AbortSignal.timeout(10000) });
+        if (!r.ok || cancelled) return;
+        const data = await r.json() as GeoJSON.FeatureCollection;
+        if (!cancelled && data?.type === "FeatureCollection" && Array.isArray(data.features)) setTrafficGeo(data.features.length ? data : undefined);
+      } catch { /* couche facultative */ }
+    };
+    void load();
+    const id = setInterval(() => void load(), 120000);
+    return () => { cancelled = true; clearInterval(id); };
+  }, [route, profile, tracking]);
   const surfaceLabel = surfaceSummaryLabel(surface);
   const roadNotice = upcomingSurfaceNotice(surface, distance !== null && confirmedRemainingM !== null ? Math.max(0, distance - confirmedRemainingM) : null);
 
   return (
     <main className={`${tracking ? "viago-c3-driving" : ""} relative isolate h-dvh min-h-[570px] w-full overflow-hidden bg-[#e6f4f1] text-slate-900`} aria-label="Navigation Viago">
       {termsAccepted === false && <ViagoWelcomeGate onAccept={acceptTerms} />}
+      {fasterOffer && tracking && (
+        <div role="alertdialog" aria-label="Itinéraire plus rapide"
+          className="pointer-events-auto absolute inset-x-3 bottom-[calc(8.5rem+env(safe-area-inset-bottom,0px))] z-[700] mx-auto max-w-[460px] rounded-2xl bg-white p-3 shadow-[0_8px_28px_rgba(10,30,50,0.3)]">
+          <p className="text-[15px] font-bold text-[#0a3d5c]">🟢 Itinéraire plus rapide : −{Math.max(1, Math.round(fasterOffer.gainS / 60))} min</p>
+          <p className="mt-0.5 text-xs text-slate-600">Moins de trafic sur ce trajet. Arrivée estimée plus tôt.</p>
+          <div className="mt-2 flex gap-2">
+            <button type="button" onClick={applyFasterOffer} className="flex-1 rounded-full bg-[#12b886] py-2.5 text-sm font-bold text-white">Changer</button>
+            <button type="button" onClick={keepCurrentRoute} className="flex-1 rounded-full bg-slate-100 py-2.5 text-sm font-semibold text-slate-700">Garder</button>
+          </div>
+        </div>
+      )}
       {/* Bandes pleines sous la barre d'etat et sous les boutons Android : jamais de carte derriere l'heure/reseau ni les boutons. */}
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 z-[900] bg-[#0a3d5c]" style={{ height: "env(safe-area-inset-top, 0px)" }} />
       <div aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-0 z-[900] bg-[#0a3d5c]" style={{ height: "env(safe-area-inset-bottom, 0px)" }} />
       {/* Carte interactive, jamais remplacée par une image de démonstration. */}
       <div className="absolute inset-0 z-0">
         {mapLibreEnabled ? (
-          <ViagoMapLibre start={start} end={end} route={route} alertFeatures={alertGeo} onSelectAlert={(id) => setSelectedAlertId(id)} stopPoints={stops.flatMap((x) => x.point ? [x.point] : [])} altLines={altLines} onSelectAlt={chooseCandidate} surfaceLines={surfaceLines} onSelect={choosePoint}
+          <ViagoMapLibre start={start} end={end} route={route} alertFeatures={alertGeo} onSelectAlert={(id) => setSelectedAlertId(id)} stopPoints={stops.flatMap((x) => x.point ? [x.point] : [])} altLines={altLines} onSelectAlt={chooseCandidate} surfaceLines={surfaceLines} trafficLines={trafficGeo} onSelect={choosePoint}
             userPosition={livePosition} pedestrianMode={profile === "foot"} profile={profile}
             pedestrianPosition={profile === "foot" ? pedestrianGpsPosition : null}
             pedestrianAccuracyM={profile === "foot" ? gpsAccuracy : null}

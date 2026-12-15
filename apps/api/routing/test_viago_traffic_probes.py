@@ -103,5 +103,42 @@ class ProbeValidationTests(unittest.TestCase):
         self.assertEqual(prior["source"], "profile_estimate")
 
 
+class TrafficMapTests(unittest.TestCase):
+    def test_bbox_validation(self):
+        from . import viago_traffic_map as tmap
+        ok = {"w": "-13.75", "s": "9.50", "e": "-13.60", "n": "9.62"}
+        self.assertEqual(tmap.parse_bbox(ok), (-13.75, 9.5, -13.6, 9.62))
+        self.assertIsNone(tmap.parse_bbox({**ok, "e": "-12.0"}))          # trop large
+        self.assertIsNone(tmap.parse_bbox({**ok, "w": "-13.5"}))          # inverse
+        self.assertIsNone(tmap.parse_bbox({**ok, "s": "nan"}))
+        self.assertIsNone(tmap.parse_bbox({}))
+        self.assertIsNone(tmap.parse_bbox({"w": "10", "s": "10", "e": "10.1", "n": "10.1"}))   # hors Guinee
+
+    def test_levels(self):
+        from . import viago_traffic_map as tmap
+        self.assertEqual(tmap.level_for_speed(35, 40), 0)
+        self.assertEqual(tmap.level_for_speed(18, 40), 1)
+        self.assertEqual(tmap.level_for_speed(6, 40), 2)
+        self.assertEqual(tmap.level_for_speed(10, 0), 0)
+
+    def test_live_preferred_over_typical(self):
+        from . import viago_traffic_map as tmap
+        self.assertEqual(tmap.observed_kmh({"typical": (10, 30.0), "live": (4, 8.0)}), 8.0)
+        self.assertEqual(tmap.observed_kmh({"typical": (10, 30.0)}), 30.0)
+        self.assertIsNone(tmap.observed_kmh({}))
+
+    def test_snapshot_needs_enough_samples(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "t.sqlite")
+            for _ in range(2):
+                store.record({20: 10.0}, now=NOW, path=path)           # 2 < minimum : ignore
+            for _ in range(6):
+                store.record({22: 12.0}, now=NOW, path=path)
+            snap = store.snapshot(now=NOW + 30, path=path)
+            self.assertNotIn(20, snap)
+            self.assertIn(22, snap)
+            self.assertEqual(store.snapshot(now=NOW, path=os.path.join(d, "absent.sqlite")), {})
+
+
 if __name__ == "__main__":
     unittest.main()
