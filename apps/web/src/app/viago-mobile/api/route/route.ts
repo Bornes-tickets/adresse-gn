@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { clientKey } from "@/features/viago/client-key";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -137,6 +138,7 @@ export async function POST(request: NextRequest): Promise<Response> {
         Accept: "application/json",
         Authorization: `Bearer ${routingToken}`,
         "X-Forwarded-Proto": "https",
+        "X-Viago-Client": clientKey(request, routingToken),
       },
       body: JSON.stringify(body),
       cache: "no-store",

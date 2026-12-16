@@ -10,10 +10,10 @@ from django.conf import settings
 from django.db import connections, transaction
 from rest_framework import status
 from rest_framework.response import Response
-from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from . import viago_traffic_store as store
+from .viago_throttle import ClientScopedRateThrottle
 
 MAX_SPAN_DEG = 0.5
 MAX_FEATURES = 1500
@@ -98,7 +98,7 @@ def build_features(rows, snapshot) -> list[dict]:
 class ViagoTrafficMapView(APIView):
     authentication_classes = []
     permission_classes = []
-    throttle_classes = [ScopedRateThrottle]
+    throttle_classes = [ClientScopedRateThrottle]
     throttle_scope = "viago_traffic_map"
     http_method_names = ["get", "options"]
 

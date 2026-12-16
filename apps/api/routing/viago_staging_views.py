@@ -11,7 +11,6 @@ from django.conf import settings
 from django.db import DatabaseError, connections, transaction
 from rest_framework import status
 from rest_framework.response import Response
-from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from .gps_route import GPSRouteContractError, GPSRouteValidationError
@@ -19,6 +18,7 @@ from .snap import SnapContractError, SnapNotFoundError, SnapValidationError
 from .state_od import StateODContractError, StateODValidationError
 from .viago_geometry import ViagoGeometryUnavailable, make_viago_alternatives, make_viago_route
 from .viago_views import ViagoRequestSerializer
+from .viago_throttle import ClientScopedRateThrottle
 
 
 # Recalcul GPS : le point de depart est sur la route, 16 aretes candidates suffisent (64 par defaut).
@@ -30,7 +30,7 @@ class ViagoStagingRouteView(APIView):
 
     authentication_classes = []
     permission_classes = []
-    throttle_classes = [ScopedRateThrottle]
+    throttle_classes = [ClientScopedRateThrottle]
     throttle_scope = "viago_staging_route"
     http_method_names = ["post", "options"]
 

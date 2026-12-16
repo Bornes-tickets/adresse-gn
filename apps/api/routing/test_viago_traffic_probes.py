@@ -142,3 +142,30 @@ class TrafficMapTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ClientThrottleKeyTests(unittest.TestCase):
+    """La cle de limitation vient de l'empreinte client, jamais d'une valeur arbitraire."""
+
+    def _key(self, header):
+        from rest_framework.test import APIRequestFactory
+        from rest_framework.request import Request
+        from .viago_throttle import ClientScopedRateThrottle
+
+        extra = {"HTTP_X_VIAGO_CLIENT": header} if header is not None else {}
+        request = Request(APIRequestFactory().post("/x/", {}, format="json", REMOTE_ADDR="127.0.0.1", **extra))
+        throttle = ClientScopedRateThrottle()
+        throttle.scope = "viago_traffic_probe"
+        return throttle.get_cache_key(request, None)
+
+    def test_distinct_clients_get_distinct_counters(self):
+        self.assertNotEqual(self._key("a" * 24), self._key("b" * 24))
+
+    def test_same_client_same_counter(self):
+        self.assertEqual(self._key("0123456789abcdef01234567"), self._key("0123456789abcdef01234567"))
+
+    def test_invalid_or_missing_header_falls_back_to_caller_address(self):
+        fallback = self._key(None)
+        self.assertIn("127.0.0.1", fallback)
+        self.assertEqual(self._key("pas-une-empreinte"), fallback)
+        self.assertEqual(self._key(""), fallback)
