@@ -120,7 +120,7 @@ export function planViagoVoice(input: VoicePlanInput): VoiceAnnouncement | null 
     input.distanceM <= input.maneuver.prevGapM + 30;
   const text = input.maneuver.kind === "arrive"
     ? (stage === "near"
-        ? (side ? `Vous êtes arrivé, ${side}.` : "Vous arrivez à destination.")
+        ? (side ? `Vous êtes arrivé, ${side}.` : "Vous êtes arrivé à destination.")
         : `Destination dans environ ${meters} mètres${sideShort(input.maneuver) ? `, ${sideShort(input.maneuver)}` : ""}.`)
     : `${chained ? "Ensuite, d" : "D"}ans environ ${meters} mètres, ${action}${input.maneuver.streetName ? `, vers ${input.maneuver.streetName}` : ""}${thenText(input.maneuver)}.`;
   return {key,text,stage};

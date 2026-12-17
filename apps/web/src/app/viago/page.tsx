@@ -1786,7 +1786,9 @@ export default function ViagoPage() {
     const vx = (end.lng - last.lng) * k, vy = end.lat - last.lat;
     const vm = Math.hypot(vx, vy) * 111320;
     const dm = Math.hypot(dx, dy) * 111320;
-    if (vm < 6 || dm < 1) return null;
+    // Les points d'adresse sont souvent a 3-5 m de l'axe de la route : on garde le cote des 2,5 m ;
+    // en dessous, l'imprecision du point rend gauche/droite incertain, la voix reste generale.
+    if (vm < 2.5 || dm < 1) return null;
     const sin = (dx * vy - dy * vx) / (Math.hypot(dx, dy) * Math.hypot(vx, vy));
     if (Math.abs(sin) < 0.25) return null;
     return sin > 0 ? "left" : "right";
