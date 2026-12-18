@@ -10,6 +10,6 @@ export async function proxy(request: NextRequest) {
 // à la session Supabase (des centaines de requêtes par carte affichée).
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|viago-tiles|viago-map|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|viago-tiles|viago-map|.*\\.(?:svg|png|jpg|jpeg|gif|webp|apk)$).*)",
   ],
 };

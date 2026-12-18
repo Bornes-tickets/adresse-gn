@@ -84,3 +84,12 @@ dist/
 
 # Sortie de build Next.js
 .next/
+
+# Application Android : cles de signature et paquets ne doivent JAMAIS etre commites
+*.jks
+*.keystore
+keystore.properties
+*.apk
+*.aab
+# ...sauf le dossier de la route de telechargement (c'est du code, pas un paquet)
+!apps/web/src/app/telecharger/viago.apk/
