@@ -224,6 +224,12 @@ function parseCoordinates(text: string): ViagoPoint | null {
   const lng = Number(match[2]);
   return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null;
 }
+// Distance approximative (m) entre deux points : suffisante pour comparer a quelques centaines de metres.
+function approxMeters(a: ViagoPoint, b: ViagoPoint): number {
+  const k = Math.cos(((a.lat + b.lat) / 2) * Math.PI / 180);
+  return Math.hypot((a.lng - b.lng) * k, a.lat - b.lat) * 111320;
+}
+
 function prettyDistance(m: number) {
   return m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1).replace(".", ",")} km`;
 }
@@ -281,6 +287,10 @@ export default function ViagoPage() {
   const [arrivalAt, setArrivalAt] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  // Depart different de la position reelle au moment de « Demarrer » (voir requestStart).
+  const [startPrompt, setStartPrompt] = useState<{ here: ViagoPoint; offsetM: number } | null>(null);
+  const [autoStartPending, setAutoStartPending] = useState(false);
+  const startChecking = useRef(false);
   const [offRouteUi, setOffRouteUi] = useState(false);
   // Depart eloigne du trace : distance (m) a parcourir pour le rejoindre (null = non concerne).
   const [joinGapM, setJoinGapM] = useState<number | null>(null);
@@ -1338,6 +1348,46 @@ export default function ViagoPage() {
     }
   }, [end, profile, voiceEnabled]);
 
+  // « Demarrer » : si le depart n'est plus l'endroit ou l'on se trouve, on repart d'ici (depart « Ma position
+  // actuelle », automatique) ou on demande (depart choisi a la main, a partir de 150 m d'ecart).
+  async function requestStart() {
+    if (!route || !start) { startTracking(); return; }
+    if (startChecking.current) return;
+    startChecking.current = true;
+    try {
+      const pos = await Promise.race([
+        getViagoCurrentPosition(),
+        new Promise<never>((_, reject) => window.setTimeout(() => reject(new Error("timeout")), 4000)),
+      ]).catch(() => null);
+      if (!pos) { startTracking(); return; }
+      const here = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+      const accuracy = Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : 0;
+      const offsetM = approxMeters(here, start);
+      const fromGps = startName === "Ma position actuelle";
+      if (!Number.isFinite(offsetM) || offsetM <= Math.max(fromGps ? 40 : 150, accuracy)) { startTracking(); return; }
+      if (fromGps) restartFromHere(here);
+      else setStartPrompt({ here, offsetM });
+    } finally {
+      startChecking.current = false;
+    }
+  }
+  function restartFromHere(here: ViagoPoint) {
+    setStartPrompt(null);
+    applyPoint(here, "start", "Ma position actuelle");
+    setAutoStartPending(true);
+    setMessage("Départ mis à jour à votre position. Calcul de l’itinéraire…");
+  }
+  useEffect(() => {
+    if (!autoStartPending) return;
+    if (route && route.length >= 2 && !tracking) { setAutoStartPending(false); startTracking(); return; }
+    const timer = window.setTimeout(() => {
+      setAutoStartPending(false);
+      setMessage("Impossible de recalculer l’itinéraire depuis votre position. Réessayez.");
+    }, 45000);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoStartPending, route, tracking]);
+
   function startTracking() {
     if (!route) {
       setMessage("Le suivi GPS nécessite un itinéraire valide et la géolocalisation.");
@@ -2391,8 +2441,19 @@ export default function ViagoPage() {
           durationS={duration}
           arrivalLabel={arrivalAt !== null ? new Date(arrivalAt).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : null}
           onClose={resetAll}
-          onStart={startTracking}
+          onStart={() => { void requestStart(); }}
         />
+      )}
+
+      {startPrompt && !tracking && (
+        <div role="alertdialog" aria-label="Départ différent de votre position" className="fixed inset-x-3 bottom-24 z-[60] rounded-2xl bg-white p-4 shadow-2xl ring-1 ring-slate-200">
+          <p className="text-sm font-semibold text-slate-900">Vous êtes à {prettyDistance(startPrompt.offsetM)} du départ choisi.</p>
+          <p className="mt-1 text-xs text-slate-600">Partir d’ici, ou garder le départ prévu ?</p>
+          <div className="mt-3 flex gap-2">
+            <button type="button" onClick={() => restartFromHere(startPrompt.here)} className="flex-1 rounded-xl bg-sky-600 px-3 py-2 text-sm font-semibold text-white">Partir d’ici</button>
+            <button type="button" onClick={() => { setStartPrompt(null); startTracking(); }} className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700">Garder le départ</button>
+          </div>
+        </div>
       )}
 
       {/* Aperçu compact : le trajet et sa distance restent visibles carte ouverte. */}
