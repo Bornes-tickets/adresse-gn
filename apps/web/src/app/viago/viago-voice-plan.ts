@@ -1,5 +1,6 @@
 // VIAGO G1-P5-P1: pure, conservative French turn announcement planner.
 // No audio for planned, held, ambiguous or unconfirmed road positions.
+import { phrases, type Phrases, type VoiceLang } from "./viago-voice-i18n";
 export type ViagoVoiceProfile = "foot" | "car" | "motorcycle";
 export type VoiceManeuver = {
   kind: "turn" | "continue" | "depart" | "arrive" | "roundabout";
@@ -13,9 +14,10 @@ export type VoiceManeuver = {
   /** Ecart avec la manoeuvre precedente (m), pour annoncer "ensuite" juste apres un virage. */
   prevGapM?: number | null;
 };
-const ORDINAL = ["", "première", "deuxième", "troisième", "quatrième", "cinquième", "sixième", "septième", "huitième"];
 export type VoiceAnnouncement = { key: string; text: string; stage: "long" | "far" | "approach" | "near" };
 export type VoicePlanInput = {
+  /** Langue de la voix (langue du telephone) ; francais par defaut. */
+  lang?: VoiceLang;
   enabled: boolean;
   tracking: boolean;
   profile: ViagoVoiceProfile;
@@ -29,37 +31,30 @@ export type VoicePlanInput = {
   routeEpoch: number;
   spoken: ReadonlySet<string>;
 };
-function sideText(m: VoiceManeuver): string {
-  return m.arriveSide === "left" ? "votre destination est à gauche"
-    : m.arriveSide === "right" ? "votre destination est à droite" : "";
+function sideFull(m: VoiceManeuver, P: Phrases): string {
+  return m.arriveSide ? P.sideFull(m.arriveSide) : "";
 }
-function sideShort(m: VoiceManeuver): string {
-  return m.arriveSide === "left" ? "sur votre gauche" : m.arriveSide === "right" ? "sur votre droite" : "";
+function sideShort(m: VoiceManeuver, P: Phrases): string {
+  return m.arriveSide ? P.sideShort(m.arriveSide) : "";
 }
-function thenText(m: VoiceManeuver): string {
+function thenText(m: VoiceManeuver, P: Phrases): string {
   const t = m.then;
   if (!t || t.kind === "arrive" || t.kind === "depart" || t.kind === "continue") return "";
-  const a = actionForVoice({ kind: t.kind, modifier: t.modifier, exit: t.exit });
-  return a ? `, puis ${a}` : "";
+  const a = actionForVoice({ kind: t.kind, modifier: t.modifier, exit: t.exit }, P);
+  return a ? P.then(a) : "";
 }
-function actionForVoice(m: VoiceManeuver): string | null {
+function actionForVoice(m: VoiceManeuver, P: Phrases): string | null {
   if (m.kind === "depart") return null;
-  if (m.kind === "arrive") return "vous arrivez à destination";
-  if (m.kind === "roundabout") {
-    const ex = m.exit && ORDINAL[m.exit] ? `, prenez la ${ORDINAL[m.exit]} sortie` : "";
-    return `au rond-point${ex}`;
-  }
-  if (m.modifier === "uturn") return "faites demi-tour";
-  if (["left", "slight_left", "sharp_left"].includes(m.modifier ?? "")) return "tournez à gauche";
-  if (["right", "slight_right", "sharp_right"].includes(m.modifier ?? "")) return "tournez à droite";
-  return "continuez tout droit";
+  if (m.kind === "arrive") return P.act.arrive;
+  if (m.kind === "roundabout") return P.act.roundabout(m.exit && m.exit >= 1 && m.exit <= 8 ? m.exit : null);
+  if (m.modifier === "uturn") return P.act.uturn;
+  if (["left", "slight_left", "sharp_left"].includes(m.modifier ?? "")) return P.act.left;
+  if (["right", "slight_right", "sharp_right"].includes(m.modifier ?? "")) return P.act.right;
+  return P.act.straight;
 }
-
-function spokenKm(m: number): string {
-  const halves = Math.max(1, Math.round(m / 500));
-  const km = halves / 2;
-  const txt = Number.isInteger(km) ? String(km) : String(km).replace(".", ",");
-  return km <= 1 ? `${txt} kilomètre` : `${txt} kilomètres`;
+/** Texte de la manoeuvre dans la langue de la voix (annonce de depart). */
+export function viagoVoiceAction(m: VoiceManeuver, lang: VoiceLang): string | null {
+  return actionForVoice(m, phrases(lang));
 }
 
 export function planViagoVoice(input: VoicePlanInput): VoiceAnnouncement | null {
@@ -77,7 +72,8 @@ export function planViagoVoice(input: VoicePlanInput): VoiceAnnouncement | null 
   const earlyM = foot ? 100 : motorcycle ? 300 : 500;
   const nearM = foot ? 30 : motorcycle ? 80 : 130;
   const nearAccuracyM = foot ? 15 : 30;
-  const action = actionForVoice(input.maneuver);
+  const P = phrases(input.lang ?? "fr");
+  const action = actionForVoice(input.maneuver, P);
   if (!action) return null;
   if (input.distanceM > earlyM) {
     // Continuous guidance on long legs: one "keep going" notice, one far warning.
@@ -89,16 +85,14 @@ export function planViagoVoice(input: VoicePlanInput): VoiceAnnouncement | null 
     const farKey = `${input.routeEpoch}:${input.nextIndex}:${stageFar}`;
     if (input.spoken.has(farKey)) return null;
     if (!far && input.spoken.has(`${input.routeEpoch}:${input.nextIndex}:far`)) return null;
-    const dist = input.distanceM >= 950 ? spokenKm(input.distanceM)
-      : `${Math.max(100, Math.round(input.distanceM / 50) * 50)} mètres`;
-    const where = input.maneuver.streetName ? `, vers ${input.maneuver.streetName}` : "";
+    const dist = input.distanceM >= 950 ? P.km(input.distanceM)
+      : P.meters(Math.max(100, Math.round(input.distanceM / 50) * 50));
+    const where = input.maneuver.streetName ? P.toward(input.maneuver.streetName) : "";
     const farText = !far
-      ? (input.maneuver.kind === "arrive"
-          ? `Continuez tout droit, destination dans environ ${dist}.`
-          : `Continuez tout droit pendant environ ${dist}.`)
+      ? (input.maneuver.kind === "arrive" ? P.keepGoingArrive(dist) : P.keepGoing(dist))
       : (input.maneuver.kind === "arrive"
-          ? `Destination dans environ ${dist}${sideShort(input.maneuver) ? `, ${sideShort(input.maneuver)}` : ""}.`
-          : `Dans environ ${dist}, ${action}${where}${thenText(input.maneuver)}.`);
+          ? P.destinationIn(dist, sideShort(input.maneuver, P))
+          : P.inAbout(dist, action, where, thenText(input.maneuver, P)));
     return {key: farKey, text: farText, stage: stageFar as VoiceAnnouncement["stage"]};
   }
   // Do not announce a turn inside the uncertainty radius of the GPS fix.
@@ -115,14 +109,15 @@ export function planViagoVoice(input: VoicePlanInput): VoiceAnnouncement | null 
   if (stage === "approach" && input.spoken.has(`${input.routeEpoch}:${input.nextIndex}:near`)) return null;
   // At near range with good accuracy, avoid a delayed 'approach' instruction.
   const meters = Math.max(10, Math.round(input.distanceM / 10) * 10);
-  const side = sideText(input.maneuver);
+  const side = sideFull(input.maneuver, P);
   const chained = input.maneuver.prevGapM != null && input.maneuver.prevGapM <= 250 &&
     input.distanceM <= input.maneuver.prevGapM + 30;
   const text = input.maneuver.kind === "arrive"
     ? (stage === "near"
-        ? (side ? `Vous êtes arrivé, ${side}.` : "Vous êtes arrivé à destination.")
-        : `Destination dans environ ${meters} mètres${sideShort(input.maneuver) ? `, ${sideShort(input.maneuver)}` : ""}.`)
-    : `${chained ? "Ensuite, d" : "D"}ans environ ${meters} mètres, ${action}${input.maneuver.streetName ? `, vers ${input.maneuver.streetName}` : ""}${thenText(input.maneuver)}.`;
+        ? (side ? P.arrivedSide(side) : P.arrived)
+        : P.destinationIn(P.meters(meters), sideShort(input.maneuver, P)))
+    : P.aboutMeters(chained, P.meters(meters), action,
+        input.maneuver.streetName ? P.toward(input.maneuver.streetName) : "", thenText(input.maneuver, P));
   return {key,text,stage};
 }
 

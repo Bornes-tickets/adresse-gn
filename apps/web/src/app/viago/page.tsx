@@ -29,8 +29,9 @@ import { surfaceSectionLines, surfaceSummaryLabel, upcomingSurfaceNotice, verifi
 import { matchRouteProgress, type RouteProgress } from "./viago-progress";
 import { confirmedRouteSpeedKmh, deriveViagoGuidance, type ConfirmedGuidanceProgress } from "./viago-guidance";
 import { deriveViagoTripEstimate } from "./viago-trip-estimate";
-import { describeViagoVoice, planViagoVoice, selectViagoVoiceReplay } from "./viago-voice-plan";
-import { speakViagoFrench, stopViagoSpeech } from "./viago-voice-engine";
+import { describeViagoVoice, planViagoVoice, selectViagoVoiceReplay, viagoVoiceAction } from "./viago-voice-plan";
+import { FRENCH_VOICE, resolveViagoVoice, speakViagoVoice, stopViagoSpeech, type ViagoVoiceChoice } from "./viago-voice-engine";
+import { phrases, type Phrases } from "./viago-voice-i18n";
 import { nextOffRouteGate, freshOffRouteGate } from "./viago-reroute";
 import { loadSavedPlaces, storeSavedPlaces, withRecent, type SavedPlaces } from "./viago-saved-places";
 import { freshPedestrianGate, nextPedestrianGate } from "./viago-pedestrian-gate";
@@ -224,6 +225,11 @@ function parseCoordinates(text: string): ViagoPoint | null {
   const lng = Number(match[2]);
   return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : null;
 }
+// Dit une phrase de la voix dans la langue du telephone (repli francais).
+function sayVoice(choice: ViagoVoiceChoice, pick: (p: Phrases) => string): Promise<void> {
+  return speakViagoVoice(pick(phrases(choice.lang)), choice.tag);
+}
+
 // Distance approximative (m) entre deux points : suffisante pour comparer a quelques centaines de metres.
 function approxMeters(a: ViagoPoint, b: ViagoPoint): number {
   const k = Math.cos(((a.lat + b.lat) / 2) * Math.PI / 180);
@@ -232,13 +238,6 @@ function approxMeters(a: ViagoPoint, b: ViagoPoint): number {
 
 function prettyDistance(m: number) {
   return m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1).replace(".", ",")} km`;
-}
-
-function spokenDistance(m: number): string {
-  if (m < 40) return "Dans quelques mètres";
-  if (m < 1000) return `Dans ${Math.round(m / 10) * 10} mètres`;
-  const km = Math.round(m / 100) / 10;
-  return `Dans ${String(km).replace(".", ",")} ${km >= 2 ? "kilomètres" : "kilomètre"}`;
 }
 
 function prettyDuration(seconds: number): string {
@@ -329,6 +328,11 @@ export default function ViagoPage() {
   const [longitude, setLongitude] = useState("-13.705658620832184");
   const [tracking, setTracking] = useState(false);
   // Rappel de securite affiche a chaque demarrage du guidage en voiture ou a moto (pas a pied).
+  // Langue de la voix = langue du telephone (repli francais) ; resolue une fois au chargement.
+  const [voiceChoice, setVoiceChoice] = useState<ViagoVoiceChoice>(FRENCH_VOICE);
+  const voiceChoiceRef = useRef<ViagoVoiceChoice>(FRENCH_VOICE);
+  useEffect(() => { voiceChoiceRef.current = voiceChoice; }, [voiceChoice]);
+  useEffect(() => { void resolveViagoVoice().then(setVoiceChoice); }, []);
   const [safetyNotice, setSafetyNotice] = useState(false);
   useEffect(() => {
     if (!tracking || profile === "foot") { setSafetyNotice(false); return; }
@@ -380,7 +384,7 @@ export default function ViagoPage() {
     setVoiceError(null);
     try {
       // Must originate in a user gesture for browser speech permission.
-      await speakViagoFrench("Guidage vocal activé.");
+      await sayVoice(voiceChoiceRef.current, (p) => p.voiceOn);
       setVoiceEnabled(true);
     } catch (error) {
       setVoiceEnabled(false);
@@ -1267,7 +1271,7 @@ export default function ViagoPage() {
     };
     setMessage("Écart à l’itinéraire confirmé : recherche d’un nouveau trajet…");
     buzz([80, 60, 80]);
-    if (voiceEnabled) void speakViagoFrench("Recalcul de l'itinéraire.").catch(() => {});
+    if (voiceEnabled) void sayVoice(voiceChoiceRef.current, (p) => p.recalculating).catch(() => {});
     try {
       // Delai max 6 s par essai + 1 nouvel essai : une requete bloquee ne doit jamais
       // empecher les recalculs suivants (et on ne reste pas perdu de longues secondes).
@@ -1345,7 +1349,7 @@ export default function ViagoPage() {
       }
       setMessage("Itinéraire recalculé. Guidage GPS poursuivi.");
       // Apres l'effet [route] qui coupe la parole en cours.
-      if (voiceEnabled) setTimeout(() => { void speakViagoFrench("Itinéraire recalculé.").catch(() => {}); }, 400);
+      if (voiceEnabled) setTimeout(() => { void sayVoice(voiceChoiceRef.current, (p) => p.recalculated).catch(() => {}); }, 400);
     } catch {
       if (!controller.signal.aborted && watchGeneration.current === generation) {
         noteReroute(false);
@@ -1433,15 +1437,18 @@ export default function ViagoPage() {
     setSheetOpen(false);
     // Annonce de depart : declenchee par le toucher sur "Demarrer" (autorisation audio du navigateur).
     if (voiceEnabled) {
+      const P = phrases(voiceChoiceRef.current.lang);
       const first = maneuvers.find((m) => m.kind !== "depart");
-      const sentence = !first ? "" : first.kind === "arrive"
-        ? " Vous arriverez directement à destination."
-        : ` ${spokenDistance(first.distanceFromStartM)}, ${maneuverTitle(first).toLowerCase()}${first.streetName ? ` sur ${first.streetName}` : ""}.`;
+      const action = first && first.kind !== "arrive" ? viagoVoiceAction(first, voiceChoiceRef.current.lang) : null;
+      const line = (withStreet: boolean) => !first ? "" : first.kind === "arrive" ? ` ${P.startArrive}`
+        : action ? ` ${P.startLine(P.inDistance(first.distanceFromStartM), action, withStreet ? first.streetName : null)}` : "";
       // Rappel de securite parle (voiture/moto) avant la premiere consigne.
-      const safety = profile === "motorcycle"
-        ? " À moto, gardez les yeux sur la route et ne touchez pas au téléphone en roulant."
-        : profile === "foot" ? "" : " Ne touchez pas au téléphone en conduisant.";
-      void speakViagoFrench(`Allons-y !${safety}${sentence}`).catch(() => undefined);
+      const safety = profile === "motorcycle" ? ` ${P.safetyMoto}` : profile === "foot" ? "" : ` ${P.safetyCar}`;
+      // Le plugin natif refuse les textes de plus de 240 caracteres : on allege au besoin.
+      let text = `${P.go}${safety}${line(true)}`;
+      if (text.length > 230) text = `${P.go}${safety}${line(false)}`;
+      if (text.length > 230) text = `${P.go}${safety}`;
+      void speakViagoVoice(text, voiceChoiceRef.current.tag).catch(() => undefined);
     }
     const openGpsWatch = async (requestPermission = false) => {
       if (watchGeneration.current !== generation || locationDenied.current || watchStarting.current) return;
@@ -1905,6 +1912,7 @@ export default function ViagoPage() {
   // can trigger speech; held, planned and uncertain fixes remain silent.
   useEffect(() => {
     const planned = planViagoVoice({
+      lang: voiceChoice.lang,
       enabled: voiceEnabled, tracking, profile,
       guidanceMode: guidance.mode, gpsSignal, motionPhase,
       accuracyM: gpsAccuracy, distanceM: guidance.metersToTurn,
@@ -1915,7 +1923,7 @@ export default function ViagoPage() {
     spokenVoiceKeys.current.add(planned.key);
     buzz(planned.stage === "near" ? [120] : [50]);
     const announcedEpoch = voiceRouteEpoch.current;
-    void speakViagoFrench(planned.text).then(() => {
+    void speakViagoVoice(planned.text, voiceChoice.tag).then(() => {
       // Native TTS has accepted the command; actual audibility is field-tested.
       if (voiceRouteEpoch.current === announcedEpoch) {
         const announcedAt = Date.now();
@@ -1928,7 +1936,7 @@ export default function ViagoPage() {
       setVoiceEnabled(false);
     });
   }, [tracking, voiceEnabled, profile, guidance.mode, guidance.metersToTurn,
-      guidance.nextIndex, voiceManeuver, gpsSignal, gpsAccuracy, motionPhase]);
+      guidance.nextIndex, voiceManeuver, gpsSignal, gpsAccuracy, motionPhase, voiceChoice]);
 
   // G1-P5-P3: re-listen only to a recent, already accepted instruction for
   // this exact route and maneuver; never replay a speculative/held position.
@@ -1946,7 +1954,7 @@ export default function ViagoPage() {
     setVoiceError(null);
     try {
       // This is a manual request, not a new auto-announcement stage.
-      await speakViagoFrench(replayVoiceText);
+      await speakViagoVoice(replayVoiceText, voiceChoiceRef.current.tag);
       if (token === voiceReplayToken.current) {
         const replayedAt = Date.now();
         setLastReplayVoiceAt(replayedAt);
@@ -2062,7 +2070,7 @@ export default function ViagoPage() {
         }
         if (best && !cancelled) {
           setFasterOffer(best);
-          if (voiceEnabled) void speakViagoFrench("Un itinéraire plus rapide est disponible.").catch(() => {});
+          if (voiceEnabled) void sayVoice(voiceChoiceRef.current, (p) => p.fasterRoute).catch(() => {});
         }
       } catch {
         /* vérification facultative : l'itinéraire en cours reste valable */
@@ -2104,7 +2112,7 @@ export default function ViagoPage() {
     setDuration(c.duration);
     setArrivalAt(c.duration !== null ? Date.now() + c.duration * 1000 : null);
     setMessage("Itinéraire plus rapide adopté. Guidage GPS poursuivi.");
-    if (voiceEnabled) setTimeout(() => { void speakViagoFrench("Nouvel itinéraire.").catch(() => {}); }, 400);
+    if (voiceEnabled) setTimeout(() => { void sayVoice(voiceChoiceRef.current, (p) => p.newRoute).catch(() => {}); }, 400);
   };
   const keepCurrentRoute = () => {
     fasterSnoozeUntil.current = Date.now() + 600000;
@@ -2153,8 +2161,9 @@ export default function ViagoPage() {
     if (!tracking) { spokenAlerts.current.clear(); return; }
     if (!voiceEnabled || !nextAlert || nextAlert.aheadM > 600 || spokenAlerts.current.has(nextAlert.alert.id)) return;
     spokenAlerts.current.add(nextAlert.alert.id);
-    const when = nextAlert.aheadM < 60 ? "juste devant" : spokenDistance(nextAlert.aheadM).replace(/^Dans/, "dans");
-    void speakViagoFrench(`Attention, ${ALERT_META[nextAlert.alert.type].spoken} ${when}.`).catch(() => undefined);
+    const P = phrases(voiceChoiceRef.current.lang);
+    const name = P.alerts[nextAlert.alert.type] ?? ALERT_META[nextAlert.alert.type].spoken;
+    void speakViagoVoice(P.alertAhead(name, P.alertWhen(nextAlert.aheadM)), voiceChoiceRef.current.tag).catch(() => undefined);
   }, [tracking, voiceEnabled, nextAlert]);
   const altLines = useMemo(() => (tracking ? undefined : alternativeFeatures(candidates, chosenRoute)), [tracking, candidates, chosenRoute]);
   const surfaceLines = useMemo(() => surfaceSectionLines(route, surface, distance), [route, surface, distance]);
