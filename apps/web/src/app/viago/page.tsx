@@ -1437,7 +1437,11 @@ export default function ViagoPage() {
       const sentence = !first ? "" : first.kind === "arrive"
         ? " Vous arriverez directement à destination."
         : ` ${spokenDistance(first.distanceFromStartM)}, ${maneuverTitle(first).toLowerCase()}${first.streetName ? ` sur ${first.streetName}` : ""}.`;
-      void speakViagoFrench(`Allons-y !${sentence}`).catch(() => undefined);
+      // Rappel de securite parle (voiture/moto) avant la premiere consigne.
+      const safety = profile === "motorcycle"
+        ? " À moto, gardez les yeux sur la route et ne touchez pas au téléphone en roulant."
+        : profile === "foot" ? "" : " Ne touchez pas au téléphone en conduisant.";
+      void speakViagoFrench(`Allons-y !${safety}${sentence}`).catch(() => undefined);
     }
     const openGpsWatch = async (requestPermission = false) => {
       if (watchGeneration.current !== generation || locationDenied.current || watchStarting.current) return;
