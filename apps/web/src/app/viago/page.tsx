@@ -328,6 +328,14 @@ export default function ViagoPage() {
   const [latitude, setLatitude] = useState("9.511778066434486");
   const [longitude, setLongitude] = useState("-13.705658620832184");
   const [tracking, setTracking] = useState(false);
+  // Rappel de securite affiche a chaque demarrage du guidage en voiture ou a moto (pas a pied).
+  const [safetyNotice, setSafetyNotice] = useState(false);
+  useEffect(() => {
+    if (!tracking || profile === "foot") { setSafetyNotice(false); return; }
+    setSafetyNotice(true);
+    const timer = window.setTimeout(() => setSafetyNotice(false), 9000);
+    return () => window.clearTimeout(timer);
+  }, [tracking, profile]);
   // G1-P5-P1: explicit audio opt-in; no synthetic speech until the user taps the speaker.
   const [voiceEnabled, setVoiceEnabled] = useState(true);
   // Trafic : la contribution anonyme (vitesse par tronçon) est une condition d'utilisation, acceptée à la
@@ -2454,6 +2462,20 @@ export default function ViagoPage() {
             <button type="button" onClick={() => { setStartPrompt(null); startTracking(); }} className="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700">Garder le départ</button>
           </div>
         </div>
+      )}
+
+      {safetyNotice && tracking && (
+        <button type="button" role="status" onClick={() => setSafetyNotice(false)}
+          className="pointer-events-auto fixed inset-x-4 top-[38%] z-[55] rounded-2xl bg-amber-50 p-4 text-left shadow-2xl ring-2 ring-amber-400">
+          <span className="block text-sm font-extrabold text-amber-900">⚠️ Sécurité avant tout</span>
+          <span className="mt-1 block text-sm leading-snug text-amber-950">
+            {profile === "motorcycle"
+              ? "À moto, gardez les yeux sur la route : ne touchez pas au téléphone en roulant. Fixez-le sur un support et laissez la voix vous guider, idéalement avec une oreillette ou un casque audio."
+              : "Ne manipulez pas votre téléphone en conduisant. Fixez-le sur un support et laissez la voix vous guider."}
+            {" "}Pour tout réglage, arrêtez-vous en lieu sûr.
+          </span>
+          <span className="mt-2 block text-xs text-amber-800">Toucher pour fermer</span>
+        </button>
       )}
 
       {/* Aperçu compact : le trajet et sa distance restent visibles carte ouverte. */}

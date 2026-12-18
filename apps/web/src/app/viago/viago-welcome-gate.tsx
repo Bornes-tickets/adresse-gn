@@ -2,7 +2,7 @@
 // Écran d'accueil obligatoire (première ouverture) : informe de la contribution anonyme au trafic.
 // L'utilisation de Viago est conditionnée à cette acceptation. Plus tard : à l'inscription / connexion.
 import { useState } from "react";
-import { Gauge, ShieldCheck, MapPinOff } from "lucide-react";
+import { AlertTriangle, Gauge, ShieldCheck, MapPinOff } from "lucide-react";
 
 type Props = { onAccept: () => void };
 
@@ -28,6 +28,8 @@ export default function ViagoWelcomeGate({ onAccept }: Props) {
               Pour annoncer les bouchons à tous, comme les autres applications de navigation, Viago utilise la vitesse de ceux qui roulent avec lui.
             </p>
             <ul className="mt-4 space-y-3 text-sm leading-snug">
+              <li className="flex gap-3"><AlertTriangle className="mt-0.5 size-5 shrink-0 text-amber-500" aria-hidden="true" />
+                <span><strong>Sécurité</strong> : ne touchez jamais à votre téléphone en voiture ou à moto en roulant. Fixez-le sur un support et laissez la voix vous guider.</span></li>
               <li className="flex gap-3"><Gauge className="mt-0.5 size-5 shrink-0 text-[#12b886]" aria-hidden="true" />
                 <span>En navigation voiture ou moto, Viago mesure la <strong>vitesse sur la route</strong> où vous êtes, pour savoir où ça roule et où ça bouchonne.</span></li>
               <li className="flex gap-3"><ShieldCheck className="mt-0.5 size-5 shrink-0 text-[#12b886]" aria-hidden="true" />
