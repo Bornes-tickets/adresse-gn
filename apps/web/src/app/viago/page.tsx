@@ -1097,6 +1097,7 @@ export default function ViagoPage() {
     routeRequest.current?.abort();
     const controller = new AbortController();
     routeRequest.current = controller;
+    const calcT0 = performance.now();
     setBusy(true);
     setManeuvers([]);
     setRoute(null);
@@ -1217,6 +1218,19 @@ export default function ViagoPage() {
           : null
       );
       setMessage(null);
+      // Mesure : si le calcul depasse 8 s, on affiche ou le temps est passe (aide au diagnostic des testeurs).
+      try {
+        const calcTotal = (performance.now() - calcT0) / 1000;
+        const entries = performance.getEntriesByType("resource").filter((e) => e.name.endsWith("/viago-mobile/api/route")) as PerformanceResourceTiming[];
+        const pr = entries[entries.length - 1];
+        if (pr && calcTotal > 8) {
+          const f = (ms: number) => (Math.max(0, ms) / 1000).toFixed(1);
+          const text = `Calcul lent : total ${calcTotal.toFixed(1)} s (avant envoi ${f(pr.requestStart - calcT0)} s, serveur ${f(pr.responseStart - pr.requestStart)} s, reception ${f(pr.responseEnd - pr.responseStart)} s)`;
+          console.info("VIAGO_ROUTE_TIMING", text);
+          setMessage(text);
+          window.setTimeout(() => setMessage((m) => (m === text ? null : m)), 20000);
+        }
+      } catch { /* mesure facultative */ }
       if (typeof data.distance_m === "number" && Number.isFinite(data.distance_m)) {
         const mainCandidate: RouteCandidate = { line, distance: data.distance_m, duration: nextDuration, maneuvers: verifiedManeuvers(data.maneuvers), trafficDelayS: verifiedTraffic(data.traffic)?.delayS ?? null };
         setCandidates([mainCandidate]);
