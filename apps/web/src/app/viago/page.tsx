@@ -1218,12 +1218,12 @@ export default function ViagoPage() {
           : null
       );
       setMessage(null);
-      // Mesure : si le calcul depasse 8 s, on affiche ou le temps est passe (aide au diagnostic des testeurs).
+      // Mesure : si le calcul depasse 4 s, on affiche ou le temps est passe (aide au diagnostic des testeurs).
       try {
         const calcTotal = (performance.now() - calcT0) / 1000;
         const entries = performance.getEntriesByType("resource").filter((e) => e.name.endsWith("/viago-mobile/api/route")) as PerformanceResourceTiming[];
         const pr = entries[entries.length - 1];
-        if (pr && calcTotal > 8) {
+        if (pr && calcTotal > 4) {
           const f = (ms: number) => (Math.max(0, ms) / 1000).toFixed(1);
           const text = `Calcul lent : total ${calcTotal.toFixed(1)} s (avant envoi ${f(pr.requestStart - calcT0)} s, serveur ${f(pr.responseStart - pr.requestStart)} s, reception ${f(pr.responseEnd - pr.responseStart)} s)`;
           console.info("VIAGO_ROUTE_TIMING", text);
