@@ -14,7 +14,7 @@ export type VoiceManeuver = {
   /** Ecart avec la manoeuvre precedente (m), pour annoncer "ensuite" juste apres un virage. */
   prevGapM?: number | null;
 };
-export type VoiceAnnouncement = { key: string; text: string; stage: "long" | "far" | "approach" | "near" };
+export type VoiceAnnouncement = { key: string; text: string; stage: "long" | "far" | "approach" | "near" | "arrived" };
 export type VoicePlanInput = {
   /** Langue de la voix (langue du telephone) ; francais par defaut. */
   lang?: VoiceLang;
@@ -75,6 +75,17 @@ export function planViagoVoice(input: VoicePlanInput): VoiceAnnouncement | null 
   const P = phrases(input.lang ?? "fr");
   const action = actionForVoice(input.maneuver, P);
   if (!action) return null;
+  if (input.maneuver.kind === "arrive") {
+    // « Vous etes arrive » : seulement une fois sur place, jamais en s'approchant.
+    // Le rayon suit un peu la precision GPS, sans depasser 30 m (20 m a pied).
+    const arrivedM = foot ? Math.max(12, Math.min(input.accuracyM, 20)) : Math.max(20, Math.min(input.accuracyM, 30));
+    if (input.distanceM <= arrivedM) {
+      const arrivedKey = `${input.routeEpoch}:${input.nextIndex}:arrived`;
+      if (input.spoken.has(arrivedKey)) return null;
+      const arrivedSide = sideFull(input.maneuver, P);
+      return { key: arrivedKey, text: arrivedSide ? P.arrivedSide(arrivedSide) : P.arrived, stage: "arrived" };
+    }
+  }
   if (input.distanceM > earlyM) {
     // Continuous guidance on long legs: one "keep going" notice, one far warning.
     const farM = foot ? 250 : motorcycle ? 800 : 1500;
@@ -113,9 +124,7 @@ export function planViagoVoice(input: VoicePlanInput): VoiceAnnouncement | null 
   const chained = input.maneuver.prevGapM != null && input.maneuver.prevGapM <= 250 &&
     input.distanceM <= input.maneuver.prevGapM + 30;
   const text = input.maneuver.kind === "arrive"
-    ? (stage === "near"
-        ? (side ? P.arrivedSide(side) : P.arrived)
-        : P.destinationIn(P.meters(meters), sideShort(input.maneuver, P)))
+    ? P.destinationIn(P.meters(meters), sideShort(input.maneuver, P))
     : P.aboutMeters(chained, P.meters(meters), action,
         input.maneuver.streetName ? P.toward(input.maneuver.streetName) : "", thenText(input.maneuver, P));
   return {key,text,stage};

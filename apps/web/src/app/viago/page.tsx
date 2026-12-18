@@ -1935,7 +1935,7 @@ export default function ViagoPage() {
     });
     if (!planned) return;
     spokenVoiceKeys.current.add(planned.key);
-    buzz(planned.stage === "near" ? [120] : [50]);
+    buzz(planned.stage === "near" || planned.stage === "arrived" ? [120] : [50]);
     const announcedEpoch = voiceRouteEpoch.current;
     void speakViagoVoice(planned.text, voiceChoice.tag).then(() => {
       // Native TTS has accepted the command; actual audibility is field-tested.
