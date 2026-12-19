@@ -328,19 +328,12 @@ export default function ViagoPage() {
   const [latitude, setLatitude] = useState("9.511778066434486");
   const [longitude, setLongitude] = useState("-13.705658620832184");
   const [tracking, setTracking] = useState(false);
-  // Rappel de securite affiche a chaque demarrage du guidage en voiture ou a moto (pas a pied).
+  // Rappel de securite : uniquement vocal (annonce de depart en voiture ou a moto), pas de carte ecrite.
   // Langue de la voix = langue du telephone (repli francais) ; resolue une fois au chargement.
   const [voiceChoice, setVoiceChoice] = useState<ViagoVoiceChoice>(FRENCH_VOICE);
   const voiceChoiceRef = useRef<ViagoVoiceChoice>(FRENCH_VOICE);
   useEffect(() => { voiceChoiceRef.current = voiceChoice; }, [voiceChoice]);
   useEffect(() => { void resolveViagoVoice().then(setVoiceChoice); }, []);
-  const [safetyNotice, setSafetyNotice] = useState(false);
-  useEffect(() => {
-    if (!tracking || profile === "foot") { setSafetyNotice(false); return; }
-    setSafetyNotice(true);
-    const timer = window.setTimeout(() => setSafetyNotice(false), 9000);
-    return () => window.clearTimeout(timer);
-  }, [tracking, profile]);
   // G1-P5-P1: explicit audio opt-in; no synthetic speech until the user taps the speaker.
   const [voiceEnabled, setVoiceEnabled] = useState(true);
   // Trafic : la contribution anonyme (vitesse par tronçon) est une condition d'utilisation, acceptée à la
@@ -2473,19 +2466,6 @@ export default function ViagoPage() {
         </div>
       )}
 
-      {safetyNotice && tracking && (
-        <button type="button" role="status" onClick={() => setSafetyNotice(false)}
-          className="pointer-events-auto fixed inset-x-4 top-[38%] z-[55] rounded-2xl bg-amber-50 p-4 text-left shadow-2xl ring-2 ring-amber-400">
-          <span className="block text-sm font-extrabold text-amber-900">⚠️ Sécurité avant tout</span>
-          <span className="mt-1 block text-sm leading-snug text-amber-950">
-            {profile === "motorcycle"
-              ? "À moto, gardez les yeux sur la route : ne touchez pas au téléphone en roulant. Fixez-le sur un support et laissez la voix vous guider, idéalement avec une oreillette ou un casque audio."
-              : "Ne manipulez pas votre téléphone en conduisant. Fixez-le sur un support et laissez la voix vous guider."}
-            {" "}Pour tout réglage, arrêtez-vous en lieu sûr.
-          </span>
-          <span className="mt-2 block text-xs text-amber-800">Toucher pour fermer</span>
-        </button>
-      )}
 
       {/* Aperçu compact : le trajet et sa distance restent visibles carte ouverte. */}
 
