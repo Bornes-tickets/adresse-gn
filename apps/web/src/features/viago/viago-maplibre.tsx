@@ -453,9 +453,25 @@ export default function ViagoMapLibre(props: Props) {
       const routeLayout = { "line-cap": "round", "line-join": "round" } as const;
       // Trafic mesuré : sous la route, au-dessus des rues. Vide tant qu'il n'y a pas de mesures.
       map.addSource("viago-traffic", { type: "geojson", data: lineFeature(null) });
+      // Deux sens, un trait par sens, de part et d'autre de la route (conduite a droite) : lf = sens de la
+      // geometrie (decale a droite), lr = sens inverse (decale a gauche). Decalage > demi-largeur du trace bleu.
+      const trafficColor = (key: string): maplibregl.ExpressionSpecification =>
+        ["match", ["get", key], 2, "#dc2626", 1, "#f59e0b", "#16a34a"];
+      const trafficWidth: maplibregl.ExpressionSpecification = ["interpolate", ["linear"], ["zoom"],
+        11, 2, 14, 3, 16, 4, 17, 5, 18, 7, 19, 9, 20, 12];
+      const sideOffset = (sign: 1 | -1): maplibregl.ExpressionSpecification => ["interpolate", ["linear"], ["zoom"],
+        11, 5.5 * sign, 14, 8 * sign, 16, 11.5 * sign, 17, 15 * sign, 18, 20 * sign, 19, 27 * sign, 20, 35.5 * sign];
+      // Anciennes donnees (sans sens) : un seul trait centre, comme avant.
       map.addLayer({ id: "viago-traffic-lines", type: "line", source: "viago-traffic", layout: routeLayout,
+        filter: ["all", ["!", ["has", "lf"]], ["!", ["has", "lr"]]],
         paint: { "line-color": ["match", ["get", "level"], 2, "#dc2626", 1, "#f59e0b", "#16a34a"],
           "line-width": routeWidth(-1), "line-opacity": 0.85 } }, firstSymbolId);
+      map.addLayer({ id: "viago-traffic-fwd", type: "line", source: "viago-traffic", layout: routeLayout,
+        filter: ["has", "lf"],
+        paint: { "line-color": trafficColor("lf"), "line-width": trafficWidth, "line-offset": sideOffset(1), "line-opacity": 0.95 } }, firstSymbolId);
+      map.addLayer({ id: "viago-traffic-rev", type: "line", source: "viago-traffic", layout: routeLayout,
+        filter: ["has", "lr"],
+        paint: { "line-color": trafficColor("lr"), "line-width": trafficWidth, "line-offset": sideOffset(-1), "line-opacity": 0.95 } }, firstSymbolId);
       // Style Waze : bleu vif, contour blanc, halo lumineux qui detache la route des rues.
       map.addLayer({ id: "viago-route-glow", type: "line", source: "viago-route", layout: routeLayout,
         paint: { "line-color": "#1e88ff", "line-width": routeWidth(16), "line-opacity": 0.30, "line-blur": 6 } }, firstSymbolId);

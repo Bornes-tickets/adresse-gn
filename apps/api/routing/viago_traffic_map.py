@@ -65,8 +65,10 @@ def observed_kmh(info: dict) -> float | None:
 
 
 def build_features(rows, snapshot) -> list[dict]:
+    """Un troncon = un trait. Les deux sens sont donnes separement : lf/kf = sens de la geometrie (aller),
+    lr/kr = sens inverse (retour). `level`/`kmh` = le pire des deux (compatibilite). Un sens sans mesure est absent."""
     from .viago_geometry import _in_conakry, _road_boost
-    worst: dict[int, tuple[int, float, dict]] = {}
+    features = []
     for edge_id, geojson, base_kmh in rows:
         try:
             geometry = json.loads(geojson)
@@ -77,18 +79,22 @@ def build_features(rows, snapshot) -> list[dict]:
         free = _road_boost(base) or base
         if _in_conakry(first[0], first[1]):
             free = min(free, 40.0)   # en ville la vitesse libre est plafonnee comme dans le calcul des durees
-        for state in (int(edge_id) * 2, int(edge_id) * 2 + 1):
+        senses: dict[int, tuple[int, float]] = {}
+        for direction, state in ((0, int(edge_id) * 2), (1, int(edge_id) * 2 + 1)):
             info = snapshot.get(state)
             speed = observed_kmh(info) if info else None
             if speed is None:
                 continue
-            level = level_for_speed(speed, free)
-            current = worst.get(int(edge_id))
-            if current is None or level > current[0]:
-                worst[int(edge_id)] = (level, speed, geometry)
-    features = []
-    for _edge, (level, speed, geometry) in worst.items():
-        features.append({"type": "Feature", "properties": {"level": level, "kmh": round(speed)},
+            senses[direction] = (level_for_speed(speed, free), speed)
+        if not senses:
+            continue
+        worst_level, worst_speed = max(senses.values(), key=lambda v: v[0])
+        props = {"level": worst_level, "kmh": round(worst_speed)}
+        if 0 in senses:
+            props["lf"], props["kf"] = senses[0][0], round(senses[0][1])
+        if 1 in senses:
+            props["lr"], props["kr"] = senses[1][0], round(senses[1][1])
+        features.append({"type": "Feature", "properties": props,
                          "geometry": {"type": "LineString",
                                       "coordinates": [[round(p[0], 5), round(p[1], 5)] for p in geometry["coordinates"]]}})
     features.sort(key=lambda f: -f["properties"]["level"])
