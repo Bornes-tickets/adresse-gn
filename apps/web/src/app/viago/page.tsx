@@ -25,6 +25,7 @@ import ViagoPlaceSheet from "./viago-place-sheet";
 import ViagoCategorySheet, { formatDistance, type CategoryHit } from "./viago-category-sheet";
 import ViagoDirectionsCard, { type DirectionsRole, type Suggestion } from "./viago-directions-card";
 import { alternativeFeatures, durationDelta, formatMinutes, type RouteCandidate } from "@/features/viago/viago-alternatives";
+import { hedgedPost } from "./viago-hedged-post";
 import { surfaceSectionLines, surfaceSummaryLabel, upcomingSurfaceNotice, verifiedSurface, type SurfaceInfo } from "@/features/viago/viago-surface";
 import { matchRouteProgress, type RouteProgress } from "./viago-progress";
 import { confirmedRouteSpeedKmh, deriveViagoGuidance, type ConfirmedGuidanceProgress } from "./viago-guidance";
@@ -1287,34 +1288,13 @@ export default function ViagoPage() {
     buzz([80, 60, 80]);
     if (voiceEnabled) void sayVoice(voiceChoiceRef.current, (p) => p.recalculating).catch(() => {});
     try {
-      // Delai max 6 s par essai + 1 nouvel essai : une requete bloquee ne doit jamais
-      // empecher les recalculs suivants (et on ne reste pas perdu de longues secondes).
       const body = JSON.stringify({
         profile, start_latitude: position.lat, start_longitude: position.lng,
         end_latitude: end.lat, end_longitude: end.lng, fast: true,
       });
-      let response: Response | null = null;
-      for (let attempt = 0; attempt < 2 && response === null; attempt += 1) {
-        const attemptCtl = new AbortController();
-        const onAbort = () => attemptCtl.abort();
-        controller.signal.addEventListener("abort", onAbort);
-        const timer = setTimeout(() => attemptCtl.abort(), 6000);
-        try {
-          const r = await fetch("/viago-mobile/api/route", {
-            method: "POST", cache: "no-store", signal: attemptCtl.signal,
-            headers: { "Content-Type": "application/json", Accept: "application/json" },
-            body,
-          });
-          if (r.ok) response = r;
-          else if (attempt === 1 || r.status < 500) throw new Error(`HTTP ${r.status}`);
-        } catch (error) {
-          if (controller.signal.aborted || attempt === 1) throw error;
-        } finally {
-          clearTimeout(timer);
-          controller.signal.removeEventListener("abort", onAbort);
-        }
-      }
-      if (response === null) throw new Error("recalcul impossible");
+      // Reseau mobile lent : la requete lente n'est pas coupee, on en lance d'autres (a 4, 9 et 15 s) et la
+      // premiere reponse valide gagne ; une erreur relance tout de suite. Delai total maximum 30 s.
+      const response = await hedgedPost("/viago-mobile/api/route", body, { signal: controller.signal });
       if (controller.signal.aborted || watchGeneration.current !== generation) return;
       const data = await response.json() as RouteResult;
       if (controller.signal.aborted || watchGeneration.current !== generation) return;
@@ -1349,11 +1329,11 @@ export default function ViagoPage() {
       setArrivalAt(newDuration !== null ? Date.now() + newDuration * 1000 : null);
       noteReroute(true);
       // Recalculs rapproches = le nouveau trajet ne nous rattrape pas : on espace les essais
-      // (15 s -> 30 s -> 60 s) au lieu de boucler.
+      // (8 s -> 16 s -> 30 s) au lieu de boucler.
       const okNow = Date.now();
       rerouteStreak.current = okNow - lastRerouteOkAt.current < 45000 ? rerouteStreak.current + 1 : 0;
       lastRerouteOkAt.current = okNow;
-      rerouteGate.current = { ...rerouteGate.current, cooldownMs: Math.min(60000, 15000 * 2 ** rerouteStreak.current) };
+      rerouteGate.current = { ...rerouteGate.current, cooldownMs: Math.min(30000, 8000 * 2 ** rerouteStreak.current) };
       if (gpsTelemetry.current) {
         const d = gpsDbg.current;
         if (typeof data.start_snap_distance_m === "number") {
@@ -1367,7 +1347,9 @@ export default function ViagoPage() {
     } catch {
       if (!controller.signal.aborted && watchGeneration.current === generation) {
         noteReroute(false);
-        setMessage("Recalcul indisponible : nouvel essai dans quelques secondes. Vérifiez la route devant vous.");
+        // Echec : pas d'attente de 15 s, on retente des que l'ecart est reconfirme (quelques secondes).
+        rerouteGate.current = { ...rerouteGate.current, lastAttemptAt: null };
+        setMessage("Recalcul indisponible : nouvel essai automatique. Vérifiez la route devant vous.");
       }
     } finally {
       if (rerouteRequest.current === controller) rerouteRequest.current = null;
