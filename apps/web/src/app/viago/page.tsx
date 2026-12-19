@@ -1162,6 +1162,7 @@ export default function ViagoPage() {
       }
       // The local Viago lab is loopback-only and explicitly rejects remote clients.
       // No Supabase session is required for public navigation testing.
+      const calcFetchAt = performance.now();
       const response = await fetch("/viago-mobile/api/route", {
         method: "POST", cache: "no-store", signal: controller.signal,
         headers: { "Content-Type": "application/json", Accept: "application/json" },
@@ -1170,6 +1171,7 @@ export default function ViagoPage() {
           end_latitude: end.lat, end_longitude: end.lng,
         }),
       });
+      const calcHeadersAt = performance.now();
       if (controller.signal.aborted) return;
       if (!response.ok) {
         if (response.status === 404) throw new Error("Calcul d’itinéraire indisponible pour le moment.");
@@ -1177,6 +1179,7 @@ export default function ViagoPage() {
         throw new Error(`Calcul d’itinéraire indisponible (HTTP ${response.status}).`);
       }
       const data = await response.json() as RouteResult;
+      const calcBodyAt = performance.now();
       if (controller.signal.aborted) return;
       const line = validLine(data, profile);
       if (!line) {
@@ -1214,15 +1217,16 @@ export default function ViagoPage() {
       setMessage(null);
       // Mesure : si le calcul depasse 4 s, on affiche ou le temps est passe (aide au diagnostic des testeurs).
       try {
-        const calcTotal = (performance.now() - calcT0) / 1000;
-        const entries = performance.getEntriesByType("resource").filter((e) => e.name.endsWith("/viago-mobile/api/route")) as PerformanceResourceTiming[];
-        const pr = entries[entries.length - 1];
-        if (pr && calcTotal > 4) {
+        const calcEnd = performance.now();
+        const calcTotal = (calcEnd - calcT0) / 1000;
+        if (calcTotal > 4) {
           const f = (ms: number) => (Math.max(0, ms) / 1000).toFixed(1);
-          const text = `Calcul lent : total ${calcTotal.toFixed(1)} s (avant envoi ${f(pr.requestStart - calcT0)} s, serveur ${f(pr.responseStart - pr.requestStart)} s, reception ${f(pr.responseEnd - pr.responseStart)} s)`;
+          const up = response.headers.get("x-viago-upstream-ms");
+          const upText = up !== null && Number.isFinite(Number(up)) ? f(Number(up)) : "?";
+          const text = `Calcul lent : total ${calcTotal.toFixed(1)} s (avant envoi ${f(calcFetchAt - calcT0)}, attente reponse ${f(calcHeadersAt - calcFetchAt)} dont moteur ${upText}, reception ${f(calcBodyAt - calcHeadersAt)}, apres ${f(calcEnd - calcBodyAt)})`;
           console.info("VIAGO_ROUTE_TIMING", text);
           setMessage(text);
-          window.setTimeout(() => setMessage((m) => (m === text ? null : m)), 20000);
+          window.setTimeout(() => setMessage((m) => (m === text ? null : m)), 30000);
         }
       } catch { /* mesure facultative */ }
       if (typeof data.distance_m === "number" && Number.isFinite(data.distance_m)) {

@@ -130,6 +130,7 @@ export async function POST(request: NextRequest): Promise<Response> {
     );
   }
 
+  const upstreamStartedAt = Date.now();
   try {
     const response = await fetch(`${routingBaseUrl}/viago-staging/api/route/`, {
       method: "POST",
@@ -174,6 +175,8 @@ export async function POST(request: NextRequest): Promise<Response> {
       headers: {
         "Content-Type": "application/json; charset=utf-8",
         "Cache-Control": "no-store",
+        // Duree du moteur d'itineraire (diagnostic de lenteur) : ne contient aucune donnee personnelle.
+        "X-Viago-Upstream-Ms": String(Date.now() - upstreamStartedAt),
       },
     });
   } catch {
