@@ -796,6 +796,15 @@ export default function ViagoMapLibre(props: Props) {
       Date.now() - lastApproxCamera.current.at >= 5000 &&
       visualDistanceM(lastApproxCamera.current.point, cameraPoint) >= 120
     );
+    // Filet de securite : si le vehicule est sorti de l'ecran alors que le suivi est actif (carte decalee par un
+    // effleurement, un saut GPS...), la camera se recale toute seule sur le vehicule.
+    const lostVehicle = Boolean(following && !walking && cameraPoint && followedRef.current && (() => {
+      try {
+        const pt = map.project([cameraPoint.lng, cameraPoint.lat]);
+        const box = map.getContainer();
+        return pt.x < 0 || pt.x > box.clientWidth || pt.y < box.clientHeight * 0.3 || pt.y > box.clientHeight * 0.98;
+      } catch { return false; }
+    })());
     // Depart sans position GPS : la carte se place deja au depart de la route, tournee dans le sens de la route
     // (la direction a suivre en haut de l'ecran). Purement visuel ; le suivi GPS reprend des qu'une position arrive.
     if (following && !cameraPoint && !walking && !followedRef.current && (props.route?.length ?? 0) >= 2) {
@@ -810,7 +819,7 @@ export default function ViagoMapLibre(props: Props) {
     }
     // Heading-up is enabled only for a usable GPS fix and real heading.
     if (following && cameraPoint && (recenterRequested || !followedRef.current ||
-        (walking ? footCameraReady : ((props.motionPhase === "moving" && props.visualGpsUsable) || approximateFollowReady)))) {
+        (walking ? footCameraReady : ((props.motionPhase === "moving" && props.visualGpsUsable) || approximateFollowReady || lostVehicle)))) {
       if (walking) lastFootCamera.current = { point: cameraPoint, at: Date.now() };
       if (approxFollowing) lastApproxCamera.current = { point: cameraPoint, at: Date.now() };
       else lastFootCamera.current = null;
@@ -827,7 +836,7 @@ export default function ViagoMapLibre(props: Props) {
       // Arret / tres faible vitesse : la camera ne bouge pas tant que la position et l'orientation sont deja bonnes.
       const crawling = !walking && (props.speedKmh ?? 0) < 4;
       const bearingGap = lastCam ? Math.abs(((steadyBearing - lastCam.bearing + 540) % 360) - 180) : 180;
-      if (!recenterRequested && followedRef.current && crawling && lastCam &&
+      if (!recenterRequested && !lostVehicle && followedRef.current && crawling && lastCam &&
           visualDistanceM(lastCam.point, cameraPoint) < 15 && bearingGap < 12) return;
       // Fenetre flottante : vue de dessus, plus large, pour que le trace devant soit visible.
       const pip = document.documentElement.classList.contains("viago-pip");
