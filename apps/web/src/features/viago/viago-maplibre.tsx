@@ -7,7 +7,7 @@ import type { GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { ViagoPoint } from "./viago-map";
 import { ALERT_ORDER, renderAlertIcon } from "./viago-alerts";
-import { renderEndPin, renderMarkerIcon, renderRouteChevron, type ViagoMarkerKind } from "./viago-vehicle-icons";
+import { renderEndPin, renderMarkerIcon, type ViagoMarkerKind } from "./viago-vehicle-icons";
 
 type Props = {
   start: ViagoPoint | null;
@@ -449,7 +449,7 @@ export default function ViagoMapLibre(props: Props) {
       // Inseree sous les etiquettes pour que les noms de rues restent lisibles.
       const firstSymbolId = map.getStyle().layers?.find((l) => l.type === "symbol")?.id;
       const routeWidth = (extra: number): maplibregl.ExpressionSpecification => ["interpolate", ["linear"], ["zoom"],
-        11, 2 + extra, 14, 5 + extra, 16, 9 + extra, 17, 12 + extra, 18, 16 + extra, 19, 22 + extra, 20, 30 + extra];
+        11, 3 + extra, 14, 7 + extra, 16, 12 + extra, 17, 16 + extra, 18, 21 + extra, 19, 28 + extra, 20, 38 + extra];
       const routeLayout = { "line-cap": "round", "line-join": "round" } as const;
       // Trafic mesuré : sous la route, au-dessus des rues. Vide tant qu'il n'y a pas de mesures.
       map.addSource("viago-traffic", { type: "geojson", data: lineFeature(null) });
@@ -460,7 +460,7 @@ export default function ViagoMapLibre(props: Props) {
       const trafficWidth: maplibregl.ExpressionSpecification = ["interpolate", ["linear"], ["zoom"],
         11, 2, 14, 3, 16, 4, 17, 5, 18, 7, 19, 9, 20, 12];
       const sideOffset = (sign: 1 | -1): maplibregl.ExpressionSpecification => ["interpolate", ["linear"], ["zoom"],
-        11, 4.5 * sign, 14, 6.5 * sign, 16, 9 * sign, 17, 11 * sign, 18, 14 * sign, 19, 18 * sign, 20, 23.5 * sign];
+        11, 5 * sign, 14, 7.5 * sign, 16, 10.5 * sign, 17, 13 * sign, 18, 16.5 * sign, 19, 21 * sign, 20, 27.5 * sign];
       // Anciennes donnees (sans sens) : un seul trait centre, comme avant.
       map.addLayer({ id: "viago-traffic-lines", type: "line", source: "viago-traffic", layout: routeLayout,
         filter: ["all", ["!", ["has", "lf"]], ["!", ["has", "lr"]]],
@@ -490,16 +490,6 @@ export default function ViagoMapLibre(props: Props) {
       map.addLayer({ id: "viago-route-surface-dash", type: "line", source: "viago-route-surface",
         layout: { "line-cap": "butt", "line-join": "round" },
         paint: { "line-color": "#ffcf8a", "line-width": routeWidth(-2), "line-dasharray": [1.4, 1.2], "line-opacity": 0.95 } }, firstSymbolId);
-      const chevron = renderRouteChevron();
-      if (chevron) {
-        map.addImage("viago-route-chevron", chevron, { pixelRatio: 2 });
-        map.addLayer({ id: "viago-route-arrows", type: "symbol", source: "viago-route", minzoom: 14.5,
-          layout: {
-            "symbol-placement": "line", "symbol-spacing": 70, "icon-image": "viago-route-chevron",
-            "icon-size": ["interpolate", ["linear"], ["zoom"], 15, 0.38, 18, 0.62, 20, 0.9],
-            "icon-allow-overlap": true, "icon-ignore-placement": true, "icon-rotation-alignment": "map", "icon-keep-upright": false,
-          } }, firstSymbolId);
-      }
       for (const [key, color] of [["start", "#10b981"], ["end", "#ef4444"]] as const) {
         map.addSource(`viago-${key}`, { type: "geojson", data: pointFeature(null, key) });
         map.addLayer({ id: `viago-${key}-dot`, type: "circle", source: `viago-${key}`, paint: {
@@ -761,7 +751,7 @@ export default function ViagoMapLibre(props: Props) {
         const p = shownVehicleRef.current;
         if (p && props.navigationActive) {
           map.easeTo({ center: [p.lng, p.lat], zoom: pip ? 15.8 : 17, pitch: pip ? 0 : (props.pedestrianMode ? 0 : 50),
-            offset: [0, Math.round(map.getContainer().clientHeight * (pip ? 0.18 : 0.22))], duration: 300, essential: true });
+            offset: [0, Math.round(map.getContainer().clientHeight * (pip ? 0.18 : 0.27))], duration: 300, essential: true });
         }
       }, 250);
     });
@@ -842,7 +832,7 @@ export default function ViagoMapLibre(props: Props) {
       // Fenetre flottante : vue de dessus, plus large, pour que le trace devant soit visible.
       const pip = document.documentElement.classList.contains("viago-pip");
       map.easeTo({ center: [cameraPoint.lng, cameraPoint.lat],
-        offset: [0, Math.round(map.getContainer().clientHeight * (pip ? 0.18 : walking ? 0.15 : 0.22))],
+        offset: [0, Math.round(map.getContainer().clientHeight * (pip ? 0.18 : walking ? 0.15 : 0.27))],
         zoom: pip ? 15.8 : walking ? 17.0 : (props.visualGpsUsable ? (props.gpsFixValid ? drivingZoom(props.speedKmh) : 16.8) : 16.5),
         bearing: walking ? (headingReady ? (props.vehicleHeading ?? 0) : (routeAhead ?? 0)) : steadyBearing,
         pitch: pip || walking ? 0 : 50,
