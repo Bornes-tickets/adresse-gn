@@ -750,7 +750,7 @@ export default function ViagoMapLibre(props: Props) {
         map.resize();
         const p = shownVehicleRef.current;
         if (p && props.navigationActive) {
-          map.easeTo({ center: [p.lng, p.lat], zoom: pip ? 15.8 : 17, pitch: pip ? 0 : (props.pedestrianMode ? 0 : 50),
+          map.easeTo({ center: [p.lng, p.lat], zoom: pip ? 15.8 : 17, pitch: pip ? 0 : (props.pedestrianMode ? 0 : 60),
             offset: [0, Math.round(map.getContainer().clientHeight * (pip ? 0.18 : 0.27))], duration: 300, essential: true });
         }
       }, 250);
@@ -835,7 +835,7 @@ export default function ViagoMapLibre(props: Props) {
         offset: [0, Math.round(map.getContainer().clientHeight * (pip ? 0.18 : walking ? 0.15 : 0.27))],
         zoom: pip ? 15.8 : walking ? 17.0 : (props.visualGpsUsable ? (props.gpsFixValid ? drivingZoom(props.speedKmh) : 16.8) : 16.5),
         bearing: walking ? (headingReady ? (props.vehicleHeading ?? 0) : (routeAhead ?? 0)) : steadyBearing,
-        pitch: pip || walking ? 0 : 50,
+        pitch: pip || walking ? 0 : 60,
         padding: { top: 0, right: 0, bottom: 0, left: 0 },
         duration: recenterRequested ? 450 : (followedRef.current ? 900 : 0), essential: true, easing: (t: number) => t,
       });
