@@ -449,7 +449,7 @@ export default function ViagoMapLibre(props: Props) {
       // Inseree sous les etiquettes pour que les noms de rues restent lisibles.
       const firstSymbolId = map.getStyle().layers?.find((l) => l.type === "symbol")?.id;
       const routeWidth = (extra: number): maplibregl.ExpressionSpecification => ["interpolate", ["linear"], ["zoom"],
-        11, 2 + extra, 14, 6 + extra, 16, 12 + extra, 17, 18 + extra, 18, 26 + extra, 19, 38 + extra, 20, 52 + extra];
+        11, 2 + extra, 14, 5 + extra, 16, 9 + extra, 17, 12 + extra, 18, 16 + extra, 19, 22 + extra, 20, 30 + extra];
       const routeLayout = { "line-cap": "round", "line-join": "round" } as const;
       // Trafic mesuré : sous la route, au-dessus des rues. Vide tant qu'il n'y a pas de mesures.
       map.addSource("viago-traffic", { type: "geojson", data: lineFeature(null) });
@@ -460,7 +460,7 @@ export default function ViagoMapLibre(props: Props) {
       const trafficWidth: maplibregl.ExpressionSpecification = ["interpolate", ["linear"], ["zoom"],
         11, 2, 14, 3, 16, 4, 17, 5, 18, 7, 19, 9, 20, 12];
       const sideOffset = (sign: 1 | -1): maplibregl.ExpressionSpecification => ["interpolate", ["linear"], ["zoom"],
-        11, 5.5 * sign, 14, 8 * sign, 16, 11.5 * sign, 17, 15 * sign, 18, 20 * sign, 19, 27 * sign, 20, 35.5 * sign];
+        11, 4.5 * sign, 14, 6.5 * sign, 16, 9 * sign, 17, 11 * sign, 18, 14 * sign, 19, 18 * sign, 20, 23.5 * sign];
       // Anciennes donnees (sans sens) : un seul trait centre, comme avant.
       map.addLayer({ id: "viago-traffic-lines", type: "line", source: "viago-traffic", layout: routeLayout,
         filter: ["all", ["!", ["has", "lf"]], ["!", ["has", "lr"]]],
@@ -474,15 +474,15 @@ export default function ViagoMapLibre(props: Props) {
         paint: { "line-color": trafficColor("lr"), "line-width": trafficWidth, "line-offset": sideOffset(-1), "line-opacity": 0.95 } }, firstSymbolId);
       // Style Waze : bleu vif, contour blanc, halo lumineux qui detache la route des rues.
       map.addLayer({ id: "viago-route-glow", type: "line", source: "viago-route", layout: routeLayout,
-        paint: { "line-color": "#1e88ff", "line-width": routeWidth(16), "line-opacity": 0.30, "line-blur": 6 } }, firstSymbolId);
+        paint: { "line-color": "#1e88ff", "line-width": routeWidth(10), "line-opacity": 0.22, "line-blur": 5 } }, firstSymbolId);
       map.addLayer({ id: "viago-route-halo", type: "line", source: "viago-route", layout: routeLayout,
-        paint: { "line-color": "#ffffff", "line-width": routeWidth(6), "line-opacity": 1 } }, firstSymbolId);
+        paint: { "line-color": "#ffffff", "line-width": routeWidth(4), "line-opacity": 1 } }, firstSymbolId);
       map.addLayer({ id: "viago-route-blue", type: "line", source: "viago-route", layout: routeLayout,
         paint: { "line-color": "#1d8cff", "line-width": routeWidth(0), "line-opacity": 1 } }, firstSymbolId);
       // Tronçon déjà parcouru : gris, sous le bleu restant (viago-route ne contient que le reste).
       map.addSource("viago-route-done", { type: "geojson", data: lineFeature(null) });
       map.addLayer({ id: "viago-route-done-halo", type: "line", source: "viago-route-done", layout: routeLayout,
-        paint: { "line-color": "#ffffff", "line-width": routeWidth(6), "line-opacity": 0.5 } }, firstSymbolId);
+        paint: { "line-color": "#ffffff", "line-width": routeWidth(4), "line-opacity": 0.5 } }, firstSymbolId);
       map.addLayer({ id: "viago-route-done-line", type: "line", source: "viago-route-done", layout: routeLayout,
         paint: { "line-color": "#a3adb8", "line-width": routeWidth(0), "line-opacity": 0.6 } }, firstSymbolId);
       // Tronçons non revetus / pistes : tireté brun clair par-dessus le bleu.

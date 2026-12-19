@@ -17,10 +17,12 @@
 .turnHint { font-size:11px; font-weight:600; opacity:.85; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .voiceAlert { margin-top:3px; font-size:12px; font-weight:700; color:#ffe9a8; }
 
-/* "Puis ..." : petit rappel colle sous la carte */
-.thenChip { position:relative; z-index:1; align-self:flex-start; margin:-4px 0 0 14px;
-  display:flex; align-items:center; gap:8px; padding:3px 10px 4px 8px; border-radius:0 0 10px 10px; background:#0b4f7a; color:#fff; font-size:12px; font-weight:700; box-shadow:0 3px 10px rgba(4,40,33,.25); }
-.thenChip b { font-size:16px; font-weight:800; line-height:1; }
+/* "Puis ..." : bandeau attache sous la carte (glisse derriere elle), meme largeur utile */
+.thenChip { position:relative; z-index:1; align-self:stretch; margin:-12px 10px 0 10px; min-width:0;
+  display:flex; align-items:center; gap:8px; padding:16px 12px 6px; border-radius:0 0 14px 14px; background:#0b4f7a; color:#fff; font-size:13px; font-weight:700; box-shadow:0 4px 12px rgba(4,50,70,.28); }
+.thenChip b { flex:none; font-size:17px; font-weight:800; line-height:1; }
+.thenChip span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.thenChip span:first-child { flex:none; opacity:.8; font-weight:600; }
 
 /* --- Recherche du GPS : discret, ne masque plus la carte --- */
 .searchPill { position:relative;
@@ -38,7 +40,7 @@
 .signalChip i { width:8px; height:8px; border-radius:50%; background:#f1ac3e; }
 
 /* --- Boutons ronds (3 maximum visibles) --- */
-.controls { position:absolute; right:var(--edge); top:50%; transform:translateY(-50%); display:flex; flex-direction:column; align-items:flex-end; gap:8px; }
+.controls { position:absolute; right:var(--edge); top:50%; transform:translateY(-50%); display:flex; flex-direction:column; align-items:flex-end; gap:12px; }
 .roundButton { width:42px; height:42px; border-radius:50%; border:1px solid rgba(255,255,255,.35); background:linear-gradient(135deg,#0b5d8f,#0a7a8a); color:#fff; display:flex; align-items:center; justify-content:center; box-shadow:0 3px 12px rgba(4,50,70,.35); }
 .roundButtonOff { color:#a9d4e8; }
 .roundButton:focus-visible,.stopButton:focus-visible { outline:3px solid #f4a900; outline-offset:3px; }

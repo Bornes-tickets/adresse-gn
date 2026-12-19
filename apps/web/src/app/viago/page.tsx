@@ -320,6 +320,10 @@ export default function ViagoPage() {
   const [selectedAlertId, setSelectedAlertId] = useState<string | null>(null);
   const spokenAlerts = useRef<Set<string>>(new Set());
   const [advanced, setAdvanced] = useState(false);
+  // Bouton « GPS » de diagnostic terrain : cache aux testeurs, active depuis « Options et outils de test ».
+  const [showGpsTool, setShowGpsTool] = useState(false);
+  useEffect(() => { try { setShowGpsTool(localStorage.getItem("viago-gps-tool") === "1"); } catch { /* facultatif */ } }, []);
+  const toggleGpsTool = () => setShowGpsTool((v) => { const next = !v; try { localStorage.setItem("viago-gps-tool", next ? "1" : "0"); } catch { /* facultatif */ } return next; });
   const [sheetOpen, setSheetOpen] = useState(true);
   const [fitRequest, setFitRequest] = useState(0);
   const [detailRequest, setDetailRequest] = useState(0);
@@ -2268,7 +2272,7 @@ export default function ViagoPage() {
       )}
 
       {/* Opt-in field telemetry; never records GPS coordinates or device identifiers. */}
-      {tracking && gpsSource === "android-native" && (
+      {tracking && gpsSource === "android-native" && (showGpsTool || telemetryEnabled) && (
         <div className="pointer-events-auto absolute bottom-[calc(155px+env(safe-area-inset-bottom,0px))] right-3 z-[570] flex flex-col items-end gap-2">
           <button type="button" onClick={toggleGpsDiagnostic}
             aria-expanded={telemetryEnabled}
@@ -2521,6 +2525,7 @@ export default function ViagoPage() {
         <div className="mt-3 grid grid-cols-2 gap-2"><label className="text-xs">Latitude<input type="text" inputMode="decimal" value={latitude} onChange={e => setLatitude(e.target.value)} className="mt-1 w-full rounded-lg border p-2 text-sm"/></label><label className="text-xs">Longitude<input type="text" inputMode="decimal" value={longitude} onChange={e => setLongitude(e.target.value)} className="mt-1 w-full rounded-lg border p-2 text-sm"/></label></div>
         <button type="button" onClick={applyCoordinateFields} className="mt-3 w-full rounded-lg border p-2 text-sm">Appliquer les coordonnées</button>
         <button type="button" onClick={() => { loadSample(); setAdvanced(false); }} className="mt-2 w-full rounded-lg bg-slate-900 p-2 text-sm text-white">Trajet témoin Conakry</button>
+        <button type="button" onClick={toggleGpsTool} className="mt-2 w-full rounded-lg border p-2 text-sm">{showGpsTool ? "Masquer le bouton Diagnostic GPS" : "Afficher le bouton Diagnostic GPS (guidage)"}</button>
         <button type="button" onClick={() => { clearRoute(); setStart(null); setEnd(null); setAdvanced(false); }} className="mt-2 flex w-full items-center justify-center gap-2 rounded-lg border p-2 text-sm"><RotateCcw className="size-4"/> Réinitialiser</button>
         <p className="mt-3 text-xs text-slate-500">Recherche Adresse GN : service public Adresse GN. Calcul Viago : graphe local en lecture seule. Aucun guidage vocal ni itinéraires alternatifs tant qu'ils ne sont pas disponibles.</p>
       </aside>}

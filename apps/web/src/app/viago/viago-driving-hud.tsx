@@ -123,7 +123,6 @@ export default function ViagoDrivingHud(props: Props) {
             <Repeat2 size={21} aria-hidden="true" />
           </button>
         )}
-        <button type="button" onClick={onFollow} className={driving.roundButton} aria-label="Recentrer sur ma position"><Crosshair size={22} aria-hidden="true" /></button>
         <button type="button" onClick={onOverview} className={driving.roundButton} aria-label="Afficher le parcours entier"><Navigation2 size={22} aria-hidden="true" /></button>
       </div>
 
